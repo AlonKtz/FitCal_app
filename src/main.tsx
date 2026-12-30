@@ -104,15 +104,20 @@ function App() {
     const code = e instanceof Error ? e.message : "unknown";
     console.error("FitCal", e instanceof Error ? e.name : "error");
     fail(
-      code === "limit"
+      code === "conflict"
         ? t(
-            "יותר מדי פעולות. נסו שוב בעוד דקה",
-            "Too many changes. Retry in one minute",
+            "היום השתנה במכשיר אחר. רעננו לפני עריכה",
+            "Day changed elsewhere. Reload before editing",
           )
-        : t(
-            "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
-            "Operation failed. Check data and storage and retry",
-          ),
+        : code === "limit"
+          ? t(
+              "יותר מדי פעולות. נסו שוב בעוד דקה",
+              "Too many changes. Retry in one minute",
+            )
+          : t(
+              "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
+              "Operation failed. Check data and storage and retry",
+            ),
     );
   }
   useEffect(() => {
@@ -121,7 +126,12 @@ function App() {
     const timer = setTimeout(() => {
       if (live) fail(t("הטעינה מתעכבת", "Loading timed out"));
     }, 8000);
-    (demo ? Promise.resolve({ ...sample, date }) : read(date))
+    (demo
+      ? Promise.resolve({ ...sample, date })
+      : cloudMode
+        ? import("./cloud.ts").then((c) => c.loadDay(date))
+        : read(date)
+    )
       .then((d) => {
         if (live) {
           setDay(d);
@@ -144,7 +154,9 @@ function App() {
         const d = structuredClone(day);
         change(d);
         setDay(d);
-      } else setDay(await update(date, change));
+      } else if (cloudMode)
+        setDay(await (await import("./cloud.ts")).writeDay(day, change));
+      else setDay(await update(date, change));
       if (close) open("");
     } catch (e) {
       report(e);
@@ -366,13 +378,25 @@ function App() {
             <button className="primary" onClick={() => setEn(!en)}>
               {en ? "עברית" : "English"}
             </button>
-            <p>
-              {t(
-                "הנתונים נשמרים בדפדפן הזה בלבד. שחזור מוסיף רק ימים שאינם קיימים.",
-                "Local browser storage only. Restore accepts only new dates.",
-              )}
-            </p>
-            {!demo && (
+            {cloudMode ? (
+              <>
+                <p>Supabase · ☁</p>
+                <Logout />
+              </>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    "הנתונים נשמרים בדפדפן בלבד. הכניסה לענן פותחת יומן נפרד.",
+                    "Data stays in this browser. Cloud opens a separate journal.",
+                  )}
+                </p>
+                {!demo && (
+                  <a href="?cloud">{t("כניסה ליומן בענן", "Cloud sign-in")}</a>
+                )}
+              </>
+            )}
+            {!demo && !cloudMode && (
               <>
                 <button
                   onClick={async () => {
@@ -508,4 +532,101 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const cloudMode = new URLSearchParams(location.search).has("cloud");
+const cloudURL = location.origin + location.pathname + "?cloud";
+function Gate() {
+  const [state, set] = useState("loading");
+  const en = localStorage.lang === "en";
+  const t = (he: string, english: string) => (en ? english : he);
+  useEffect(() => {
+    document.documentElement.dir = en ? "ltr" : "rtl";
+    document.documentElement.lang = en ? "en" : "he";
+    let live = true;
+    import("./cloud.ts")
+      .then(async ({ client, owner }) => {
+        client.auth.onAuthStateChange((event) => {
+          if (event === "SIGNED_OUT") set("login");
+        });
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        const next = data.session
+          ? (await owner())
+            ? "ready"
+            : "denied"
+          : "login";
+        if (live) set(next);
+      })
+      .catch(() => set("error"));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (state === "ready") return <App />;
+  return (
+    <main>
+      <h1>FitCal</h1>
+      {state === "loading" ? (
+        <p role="status">{t("בודק גישה…", "Checking access…")}</p>
+      ) : (
+        <>
+          {state === "denied" ? (
+            <>
+              <p>{t("החשבון אינו מורשה ליומן", "Account not authorized")}</p>
+              <Logout />
+            </>
+          ) : (
+            <>
+              {state === "error" && (
+                <p role="alert">
+                  {t(
+                    "הכניסה נכשלה. יש לבדוק חיבור והגדרות Google בפרויקט",
+                    "Check connection and Google provider settings",
+                  )}
+                </p>
+              )}
+              <button
+                className="primary"
+                onClick={async () => {
+                  set("loading");
+                  try {
+                    const { client } = await import("./cloud.ts");
+                    const { error } = await client.auth.signInWithOAuth({
+                      provider: "google",
+                      options: { redirectTo: cloudURL },
+                    });
+                    if (error) throw error;
+                  } catch {
+                    set("error");
+                  }
+                }}
+              >
+                {t("כניסה עם Google", "Sign in with Google")}
+              </button>
+            </>
+          )}
+          <a href="./">{t("חזרה ליומן המקומי", "Return to local journal")}</a>
+        </>
+      )}
+    </main>
+  );
+}
+function Logout() {
+  return (
+    <button
+      onClick={async () => {
+        const { client } = await import("./cloud.ts");
+        const { error } = await client.auth.signOut({ scope: "local" });
+        if (error)
+          alert(
+            localStorage.lang === "en" ? "Sign out failed" : "ההתנתקות נכשלה",
+          );
+        else location.replace("./");
+      }}
+    >
+      {localStorage.lang === "en" ? "Sign out" : "התנתקות"}
+    </button>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  cloudMode ? <Gate /> : <App />,
+);

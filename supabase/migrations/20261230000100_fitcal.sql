@@ -1,0 +1,11 @@
+begin;
+create table public.fitcal_owner (singleton boolean primary key default true check(singleton), user_id uuid unique not null references auth.users(id));
+create table public.fitcal_days (user_id uuid not null default auth.uid() references auth.users(id), day date not null, data jsonb not null check(jsonb_typeof(data)='object' and data ? 'date' and data->>'date'=day::text and octet_length(data::text)<=250000), revision integer not null default 1, primary key(user_id,day));
+alter table public.fitcal_owner enable row level security;
+alter table public.fitcal_days enable row level security;
+revoke all on public.fitcal_owner,public.fitcal_days from public,anon,authenticated;
+grant select on public.fitcal_owner,public.fitcal_days to authenticated;
+grant insert(day,data),update(data,revision) on public.fitcal_days to authenticated;
+create policy owner_read on public.fitcal_owner for select to authenticated using(user_id=(select auth.uid()));
+create policy own_days on public.fitcal_days for all to authenticated using(user_id=(select user_id from public.fitcal_owner)) with check(user_id=(select user_id from public.fitcal_owner));
+commit;

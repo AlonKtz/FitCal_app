@@ -1,0 +1,68 @@
+import { createClient } from "@supabase/supabase-js";
+import { empty, validate, type Day } from "./store.ts";
+export const client = createClient(
+  "https://kfflouredsitzmnycjdd.supabase.co",
+  "sb_publishable_024gALxYkh7kUxvN16boQw_HTRgQX9V",
+  {
+    auth: { flowType: "pkce" },
+    global: {
+      fetch: (url, init) =>
+        fetch(url, {
+          ...init,
+          signal: AbortSignal.any([
+            AbortSignal.timeout(12000),
+            ...(init?.signal ? [init.signal] : []),
+          ]),
+        }),
+    },
+  },
+);
+export async function owner() {
+  const result = await client
+    .from("fitcal_owner")
+    .select("user_id")
+    .maybeSingle()
+    .throwOnError();
+  return !!result.data;
+}
+const versions = new WeakMap<Day, number>();
+export async function loadDay(date: string) {
+  const { data } = await client
+    .from("fitcal_days")
+    .select("day,data,revision")
+    .lte("day", date)
+    .order("day", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+    .throwOnError();
+  if (!data) return empty(date);
+  const row = validate(data.data);
+  if (data.day !== date)
+    return {
+      ...empty(date),
+      goal: row.goal,
+      mode: row.mode,
+      targets: row.targets,
+    };
+  versions.set(row, data.revision);
+  return row;
+}
+export async function writeDay(current: Day, change: (d: Day) => void) {
+  const version = versions.get(current);
+  const data = structuredClone(current);
+  change(data);
+  validate(data);
+  const table = client.from("fitcal_days");
+  const query = version
+    ? table
+        .update({ data, revision: version + 1 })
+        .eq("day", current.date)
+        .eq("revision", version)
+    : table.insert({ day: current.date, data });
+  const result = await query.select("revision").maybeSingle();
+  if (result.error?.code === "23505" || (!result.error && !result.data))
+    throw Error("conflict");
+  if (result.error) throw result.error;
+  versions.set(data, result.data!.revision);
+  return data;
+}

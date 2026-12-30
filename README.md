@@ -2,7 +2,7 @@
 
 Mobile-first nutrition and activity tracking in Hebrew and English.
 
-**First milestone** • Local dashboard, daily goals, manual nutrition by weight, activity totals and JSON backup. Data stays in this browser. No account, cloud sync, AI or billing yet.
+Local dashboard, daily goals, manual nutrition by weight, activity totals and JSON backup. Local data stays in this browser. Optional Supabase journal via Settings or `?cloud` requires Google OAuth configuration and an administrator-approved owner. No automatic import, AI or billing.
 
 ## Run locally
 

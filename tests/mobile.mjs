@@ -25,6 +25,11 @@ try {
   await expect(page.locator(".dial b")).toHaveText("200");
   await page.reload();
   await expect(page.locator(".dial b")).toHaveText("200");
+  await page.goto(url + "?cloud");
+  await expect(page.getByRole("button", {name:"כניסה עם Google"})).toBeVisible();
+  await expect(page.locator(".dial")).toHaveCount(0);
+  await page.getByRole("link").click();
+  await expect(page.locator(".dial b")).toHaveText("200");
 } finally {
   await browser.close();
   server.httpServer.close();

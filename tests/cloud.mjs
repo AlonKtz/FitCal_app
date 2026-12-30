@@ -1,0 +1,16 @@
+import { createClient } from "@supabase/supabase-js";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const [url, key] = readFileSync("src/cloud.ts", "utf8").match(
+  /https:\/\/[a-z]+\.supabase\.co|sb_publishable_[\w-]+/g,
+);
+const client = createClient(url, key);
+for (const name of ["fitcal_owner", "fitcal_days"]) {
+  const { error, status } = await client.from(name).select("*", { head: true });
+  console.log(name, status, error?.code);
+  assert.ok([401, 403].includes(status));
+}
+const response = await fetch(url + "/auth/v1/settings", {
+  headers: { apikey: key },
+});
+console.log("Google enabled:", (await response.json()).external.google);

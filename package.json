@@ -27,6 +27,7 @@
     "@fontsource/barlow-condensed": "^6.0.2",
     "@fontsource/heebo": "^6.0.1",
     "@playwright/test": "^1.66.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "dexie": "^4.4.7",
