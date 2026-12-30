@@ -6,11 +6,21 @@ const [url, key] = readFileSync("src/cloud.ts", "utf8").match(
 );
 const client = createClient(url, key);
 for (const name of ["fitcal_owner", "fitcal_days"]) {
-  const { error, status } = await client.from(name).select("*", { head: true });
+  const { error, status } = await client
+    .from(name)
+    .select("*", { head: true })
+    .abortSignal(AbortSignal.timeout(12000));
   console.log(name, status, error?.code);
   assert.ok([401, 403].includes(status));
 }
 const response = await fetch(url + "/auth/v1/settings", {
   headers: { apikey: key },
+  signal: AbortSignal.timeout(12000),
 });
-console.log("Google enabled:", (await response.json()).external.google);
+assert.equal(response.status, 200);
+assert.equal(
+  (await response.json()).external.google,
+  true,
+  "Google OAuth disabled",
+);
+console.log("Google OAuth enabled");
