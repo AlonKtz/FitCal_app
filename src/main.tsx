@@ -1,0 +1,511 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Footprints,
+  House,
+  BookOpen,
+  Settings,
+  X,
+  Plus,
+  Utensils,
+  Trash2,
+  Activity,
+} from "lucide-react";
+import "@fontsource/heebo/hebrew-500.css";
+import "@fontsource/heebo/hebrew-800.css";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
+import "./style.css";
+import {
+  add,
+  backup,
+  empty,
+  read,
+  restore,
+  total,
+  update,
+  type Day,
+} from "./store.ts";
+
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" }).format(
+    new Date(),
+  );
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+const demo = location.search === "?demo";
+const sample = {
+  ...empty(today()),
+  goal: 2800,
+  mode: 2,
+  steps: 8500,
+  active: 320,
+  targets: [190, 300, 95],
+  meals: [
+    { id: "1", name: "Demo", grams: 0, kcal: 2100, p: 150, c: 240, f: 60 },
+  ],
+};
+function Dial({ ratio }: { ratio: number }) {
+  return (
+    <svg viewBox="0 0 360 215" aria-hidden="true">
+      {Array.from({ length: 67 }, (_, i) => (
+        <path
+          key={i}
+          transform={"rotate(" + (-100 + (i * 200) / 66) + " 180 181)"}
+          d="M180 10v24"
+          strokeWidth="5.6"
+          stroke={i < Math.round(ratio * 67) ? "var(--green)" : "#343537"}
+          style={{ transitionDelay: i * 4 + "ms" }}
+        />
+      ))}
+    </svg>
+  );
+}
+function App() {
+  const [en, setEn] = useState(localStorage.lang === "en");
+  const t = (he: string, eng: string) => (en ? eng : he);
+  const [date, setDate] = useState(today),
+    [day, setDay] = useState<Day>(),
+    [panel, open] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, fail] = useState(""),
+    [count, more] = useState(10);
+  const dialog = useRef<HTMLDialogElement>(null),
+    lock = useRef(false),
+    token = useRef("");
+  const modes = t(
+    "ירידה במשקל|שמירה על המשקל|עלייה מבוקרת במסה|עלייה במסה|שיפור הרכב הגוף|התאמה אישית",
+    "Cut|Maintain|Lean bulk|Bulk|Recomposition|Custom",
+  ).split("|");
+  const macros = t("חלבון|פחמימות|שומן", "Protein|Carbs|Fat").split("|");
+  const titles: Record<string, string> = {
+    meal: t("הוספת מזון", "Add food"),
+    goal: t("מטרות יומיות", "Daily goals"),
+    activity: t("פעילות", "Activity"),
+    journal: t("יומן", "Journal"),
+    settings: t("הגדרות", "Settings"),
+  };
+  useEffect(() => {
+    document.documentElement.dir = en ? "ltr" : "rtl";
+    document.documentElement.lang = en ? "en" : "he";
+    localStorage.lang = en ? "en" : "he";
+  }, [en]);
+  useEffect(() => {
+    if (panel) {
+      token.current = crypto.randomUUID();
+      dialog.current?.showModal();
+    } else dialog.current?.close();
+    fail("");
+    more(10);
+  }, [panel]);
+  function report(e: unknown) {
+    const code = e instanceof Error ? e.message : "unknown";
+    console.error("FitCal", e instanceof Error ? e.name : "error");
+    fail(
+      code === "limit"
+        ? t(
+            "יותר מדי פעולות. נסו שוב בעוד דקה",
+            "Too many changes. Retry in one minute",
+          )
+        : t(
+            "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
+            "Operation failed. Check data and storage and retry",
+          ),
+    );
+  }
+  useEffect(() => {
+    let live = true;
+    setDay(undefined);
+    const timer = setTimeout(() => {
+      if (live) fail(t("הטעינה מתעכבת", "Loading timed out"));
+    }, 8000);
+    (demo ? Promise.resolve({ ...sample, date }) : read(date))
+      .then((d) => {
+        if (live) {
+          setDay(d);
+          fail("");
+        }
+      })
+      .catch((e) => live && report(e))
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [date]);
+  async function save(change: (d: Day) => void, close = true) {
+    if (lock.current || !day) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      if (demo) {
+        const d = structuredClone(day);
+        change(d);
+        setDay(d);
+      } else setDay(await update(date, change));
+      if (close) open("");
+    } catch (e) {
+      report(e);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  if (!day)
+    return (
+      <main role="status">
+        {error || t("טוען…", "Loading…")}
+        {error && (
+          <button onClick={() => location.reload()}>
+            {t("ניסיון חוזר", "Retry")}
+          </button>
+        )}
+      </main>
+    );
+  const d = day,
+    eaten = total(d, "kcal"),
+    left = d.goal ? Math.round(d.goal - eaten) : eaten;
+  const field = (name: string, label: string, value?: number) => (
+    <label key={name}>
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        name={name}
+        min="0"
+        max="1000000"
+        step="any"
+        defaultValue={value}
+        required
+      />
+    </label>
+  );
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget),
+      n = (k: string) => Number(data.get(k));
+    const id = token.current;
+    save((row) => {
+      if (panel === "meal") {
+        const grams = n("grams"),
+          scale = data.get("basis") === "100" ? grams / 100 : 1;
+        if (scale === 0) throw Error("grams");
+        add(row, {
+          id,
+          name: String(data.get("name")).trim(),
+          grams,
+          kcal: n("kcal") * scale,
+          p: n("p") * scale,
+          c: n("c") * scale,
+          f: n("f") * scale,
+        });
+      }
+      if (panel === "goal")
+        Object.assign(row, {
+          goal: n("goal"),
+          mode: n("mode"),
+          targets: ["p", "c", "f"].map(n),
+        });
+      if (panel === "activity")
+        Object.assign(row, { steps: n("steps"), active: n("active") });
+    });
+  }
+  function shift(offset: number) {
+    const v = new Date(date);
+    v.setUTCDate(v.getUTCDate() + offset);
+    setDate(v.toISOString().slice(0, 10));
+  }
+  const tabs = [
+    ["", t("בית", "Home"), House],
+    ["journal", titles.journal, BookOpen],
+    ["activity", titles.activity, Activity],
+    ["settings", titles.settings, Settings],
+  ] as const;
+  return (
+    <main>
+      <header dir="ltr">
+        <strong>
+          Fit<span>Cal</span>
+        </strong>
+        <button className="pill" onClick={() => open("goal")}>
+          {d.goal ? modes[d.mode] : t("הגדרת יעד", "Set goal")}{" "}
+          <ChevronDown size={16} />
+        </button>
+      </header>
+      {demo && (
+        <a href="./">
+          {t("תצוגת דוגמה · חזרה ליומן שלי", "Demo · Return to my log")}
+        </a>
+      )}
+      <section className="date" dir="ltr">
+        <button
+          aria-label={t("יום קודם", "Previous day")}
+          onClick={() => shift(-1)}
+        >
+          <ChevronLeft />
+        </button>
+        <button onClick={() => setDate(today())}>
+          {date === today() ? t("היום", "Today") : date}
+        </button>
+        <button
+          disabled={date >= today()}
+          aria-label={t("יום הבא", "Next day")}
+          onClick={() => shift(1)}
+        >
+          <ChevronRight />
+        </button>
+      </section>
+      <section className="dial" aria-live="polite">
+        <Dial ratio={d.goal ? eaten / d.goal : 0} />
+        <div>
+          <b style={{ fontSize: Math.abs(left) > 9999 ? "15cqw" : undefined }}>
+            {fmt(Math.abs(left))}
+          </b>
+          {!d.goal
+            ? t("קלוריות שנאכלו", "Calories eaten")
+            : left < 0
+              ? t("קלוריות מעל היעד", "kcal over goal")
+              : t("קלוריות נותרו", "kcal left")}
+        </div>
+      </section>
+      <section className="pair">
+        <div>
+          {t("נאכלו", "Eaten")}
+          <b>{fmt(eaten)}</b>
+        </div>
+        <button onClick={() => open("goal")}>
+          {t("יעד", "Goal")}
+          <b>{d.goal ? fmt(d.goal) : "＋"}</b>
+        </button>
+      </section>
+      <section className="macros">
+        {(["p", "c", "f"] as const).map((k, i) => {
+          const v = total(d, k),
+            target = d.targets[i];
+          return (
+            <div key={k}>
+              <span>{macros[i]}</span>
+              <progress
+                aria-label={macros[i]}
+                value={target ? v : 0}
+                max={target || 1}
+              />
+              <span dir="ltr">
+                {fmt(v)} / {target || "–"} g
+              </span>
+            </div>
+          );
+        })}
+      </section>
+      <button className="pair activity" onClick={() => open("activity")}>
+        <div>
+          <Footprints />
+          <span>
+            <b>{fmt(d.steps)}</b>
+            {t("צעדים", "Steps")}
+          </span>
+        </div>
+        <div>
+          <Flame />
+          <span>
+            <b>{fmt(d.active)}</b>
+            {t("קלוריות פעילות", "Active kcal")}
+          </span>
+        </div>
+      </button>
+      <section className="recent">
+        {!d.meals.length ? (
+          <div>
+            {t("עוד לא נרשמו ארוחות", "No meals yet")} ·{" "}
+            <a href="?demo">{t("צפייה בדוגמה", "View demo")}</a>
+          </div>
+        ) : (
+          <button onClick={() => open("journal")}>
+            <Utensils size={19} />
+            {d.meals[0].name} · {fmt(d.meals[0].kcal)} kcal
+          </button>
+        )}
+      </section>
+      <footer>
+        <button className="entry" onClick={() => open("meal")}>
+          <Plus />
+          {t("מה אכלת היום?", "What did you eat?")}
+          <Utensils size={19} />
+        </button>
+        <nav>
+          {tabs.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              onClick={() => (key ? open(key) : setDate(today()))}
+            >
+              <Icon size={21} />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </footer>
+      <dialog
+        ref={dialog}
+        onCancel={(e) => (busy ? e.preventDefault() : open(""))}
+      >
+        <header>
+          <h2>{titles[panel]}</h2>
+          <button
+            disabled={busy}
+            onClick={() => open("")}
+            aria-label={t("סגירה", "Close")}
+          >
+            <X />
+          </button>
+        </header>
+        {error && <p role="alert">{error}</p>}
+        {panel === "settings" ? (
+          <>
+            <button className="primary" onClick={() => setEn(!en)}>
+              {en ? "עברית" : "English"}
+            </button>
+            <p>
+              {t(
+                "הנתונים נשמרים בדפדפן הזה בלבד. שחזור מוסיף רק ימים שאינם קיימים.",
+                "Local browser storage only. Restore accepts only new dates.",
+              )}
+            </p>
+            {!demo && (
+              <>
+                <button
+                  onClick={async () => {
+                    try {
+                      const a = document.createElement("a");
+                      a.href = URL.createObjectURL(new Blob([await backup()]));
+                      a.download = "fitcal.json";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                    } catch (e) {
+                      report(e);
+                    }
+                  }}
+                >
+                  {t("הורדת גיבוי", "Download backup")}
+                </button>
+                <label>
+                  {t("שחזור גיבוי", "Restore backup")} (2 MB)
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        if (file.size > 2000000) throw Error("size");
+                        await restore(await file.text());
+                        location.reload();
+                      } catch (e) {
+                        report(e);
+                      }
+                    }}
+                  />
+                </label>
+              </>
+            )}
+          </>
+        ) : panel === "journal" ? (
+          <>
+            {!d.meals.length && t("אין ארוחות ביום זה", "No meals this day")}
+            {d.meals.slice(0, count).map((m) => (
+              <div className="row" key={m.id}>
+                {m.name} {m.grams ? m.grams + "g" : ""} · {fmt(m.kcal)} kcal
+                <button
+                  disabled={busy}
+                  aria-label={t("מחיקה", "Delete") + " " + m.name}
+                  onClick={() =>
+                    confirm(t("למחוק את הרשומה?", "Delete entry?")) &&
+                    save((row) => {
+                      row.meals = row.meals.filter((v) => v.id !== m.id);
+                    }, false)
+                  }
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+            {count < d.meals.length && (
+              <button onClick={() => more(count + 10)}>
+                {t("עוד", "More")}
+              </button>
+            )}
+          </>
+        ) : (
+          <form key={panel} onSubmit={submit}>
+            {panel === "meal" && (
+              <>
+                <label>
+                  {t("שם המזון", "Food")}
+                  <input
+                    required
+                    name="name"
+                    maxLength={100}
+                    pattern=".*\S.*"
+                  />
+                </label>
+                {field("grams", t("משקל בגרמים", "Grams"))}
+                <label>
+                  {t("ערכים תזונתיים", "Nutrition")}
+                  <select name="basis">
+                    <option value="100">{t("ל־100 גרם", "Per 100 g")}</option>
+                    <option value="portion">
+                      {t("למנה כולה", "Whole portion")}
+                    </option>
+                  </select>
+                </label>
+                {field("kcal", t("קלוריות", "Calories"))}
+              </>
+            )}
+            {panel === "goal" && (
+              <>
+                <label>
+                  {t("מטרה", "Mode")}
+                  <select name="mode" defaultValue={d.mode}>
+                    {modes.map((m, i) => (
+                      <option key={m} value={i}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {field(
+                  "goal",
+                  t("יעד קלוריות", "Calorie goal"),
+                  d.goal || undefined,
+                )}
+              </>
+            )}
+            {panel === "activity" ? (
+              <>
+                {field("steps", t("סך צעדים", "Total steps"), d.steps)}
+                {field(
+                  "active",
+                  t("קלוריות פעילות", "Active calories"),
+                  d.active,
+                )}
+              </>
+            ) : (
+              ["p", "c", "f"].map((k, i) =>
+                field(
+                  k,
+                  macros[i] + " (g)",
+                  panel === "goal" ? d.targets[i] : 0,
+                ),
+              )
+            )}
+            <button disabled={busy} className="primary">
+              {busy ? "…" : t("שמירה", "Save")}
+            </button>
+          </form>
+        )}
+      </dialog>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

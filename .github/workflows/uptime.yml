@@ -1,0 +1,26 @@
+name: FitCal availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 */6 * * *'
+permissions: {}
+jobs:
+  check:
+    if: vars.FITCAL_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    env:
+      URL: ${{ vars.FITCAL_URL }}
+    steps:
+      - name: Check dashboard and application bundle
+        run: |
+          python - <<'PY'
+          import os, re, urllib.request, urllib.parse
+          url = os.environ["URL"]
+          with urllib.request.urlopen(url, timeout=10) as page:
+              html = page.read().decode()
+              assert '<title>FitCal</title>' in html
+              src = re.search(r'src="([^"]+\.js)"', html).group(1)
+              with urllib.request.urlopen(urllib.parse.urljoin(page.url, src), timeout=10) as js:
+                  assert 'javascript' in js.headers.get_content_type() and js.read(1)
+          PY
