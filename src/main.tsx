@@ -89,6 +89,7 @@ function App() {
   ).split("|");
   const macros = t("חלבון|פחמימות|שומן", "Protein|Carbs|Fat").split("|");
   const titles: Record<string, string> = {
+    chat: t("זיהוי ארוחה", "Meal analysis"),
     meal: t("הוספת מזון", "Add food"),
     goal: t("מטרות יומיות", "Daily goals"),
     activity: t("פעילות", "Activity"),
@@ -382,7 +383,14 @@ function App() {
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
-        {panel === "settings" ? (
+        {panel === "chat" ? (
+          <>
+            <MealChat en={en} busy={busy} save={save} />
+            <button disabled={busy} onClick={() => open("meal")}>
+              {t("הזנה ידנית", "Manual entry")}
+            </button>
+          </>
+        ) : panel === "settings" ? (
           <>
             <button className="primary" onClick={() => setEn(!en)}>
               {en ? "עברית" : "English"}
@@ -471,6 +479,17 @@ function App() {
           </>
         ) : (
           <form key={panel} onSubmit={submit}>
+            {panel === "meal" &&
+              cloudMode &&
+              import.meta.env.VITE_GEMINI_ENABLED === "true" && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => open("chat")}
+                >
+                  {t("צ׳אט וצילום ארוחה", "Chat and photo")}
+                </button>
+              )}
             {panel === "meal" && (
               <>
                 <label>
@@ -541,8 +560,11 @@ function App() {
     </main>
   );
 }
-const cloudMode = !demo && (new URLSearchParams(location.search).has("cloud") ||
-  (location.hostname === "alonktz.github.io" && location.search !== "?local"));
+const cloudMode =
+  !demo &&
+  (new URLSearchParams(location.search).has("cloud") ||
+    (location.hostname === "alonktz.github.io" &&
+      location.search !== "?local"));
 const cloudURL = location.origin + location.pathname + "?cloud";
 function Gate() {
   const [state, set] = useState("loading");
@@ -641,3 +663,4 @@ function Logout() {
 createRoot(document.getElementById("root")!).render(
   cloudMode ? <Gate /> : <App />,
 );
+import { MealChat } from "./MealChat.tsx";

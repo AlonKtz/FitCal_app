@@ -290,3 +290,23 @@ select {
   font-size: 0.8rem;
   padding: 2px 0 5px;
 }
+.chat textarea {
+  width: 100%;
+  padding: 12px;
+  min-height: 88px;
+  font: inherit;
+  background: #212225;
+  border: var(--line);
+  border-radius: 12px;
+}
+.chat input[type="checkbox"] {
+  width: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline;
+  vertical-align: middle;
+  accent-color: var(--green);
+}
+.chat p {
+  font-size: 0.94rem;
+}
