@@ -541,7 +541,8 @@ function App() {
     </main>
   );
 }
-const cloudMode = new URLSearchParams(location.search).has("cloud");
+const cloudMode = !demo && (new URLSearchParams(location.search).has("cloud") ||
+  (location.hostname === "alonktz.github.io" && location.search !== "?local"));
 const cloudURL = location.origin + location.pathname + "?cloud";
 function Gate() {
   const [state, set] = useState("loading");
@@ -613,7 +614,7 @@ function Gate() {
               </button>
             </>
           )}
-          <a href="./">{t("חזרה ליומן המקומי", "Return to local journal")}</a>
+          <a href="?local">{t("יומן מקומי בלבד", "Local journal only")}</a>
         </>
       )}
       <Credit en={en} />
