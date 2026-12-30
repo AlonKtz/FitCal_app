@@ -63,6 +63,14 @@ function Dial({ ratio }: { ratio: number }) {
     </svg>
   );
 }
+function Credit({ en }: { en: boolean }) {
+  return (
+    <small className="credit" dir={en ? "ltr" : "rtl"}>
+      {en ? "Built by Katz Ventures" : "נבנה על ידי כץ יזמות"} ·{" "}
+      <bdi dir="ltr">© 2026</bdi>
+    </small>
+  );
+}
 function App() {
   const [en, setEn] = useState(localStorage.lang === "en");
   const t = (he: string, eng: string) => (en ? eng : he);
@@ -357,6 +365,7 @@ function App() {
             </button>
           ))}
         </nav>
+        <Credit en={en} />
       </footer>
       <dialog
         ref={dialog}
@@ -607,6 +616,7 @@ function Gate() {
           <a href="./">{t("חזרה ליומן המקומי", "Return to local journal")}</a>
         </>
       )}
+      <Credit en={en} />
     </main>
   );
 }

@@ -282,3 +282,11 @@ select {
     font-size: 1rem;
   }
 }
+.credit {
+  display: block;
+  margin-top: auto;
+  text-align: center;
+  color: #afb3b1;
+  font-size: 0.8rem;
+  padding: 2px 0 5px;
+}
