@@ -37,6 +37,13 @@ export async function loadDay(date: string) {
     .throwOnError();
   if (!data) return empty(date);
   const row = validate(data.data);
+  if (
+    row.date !== data.day ||
+    data.day > date ||
+    !Number.isSafeInteger(data.revision) ||
+    data.revision < 1
+  )
+    throw Error("invalid");
   if (data.day !== date)
     return {
       ...empty(date),
@@ -51,6 +58,7 @@ export async function writeDay(current: Day, change: (d: Day) => void) {
   const version = versions.get(current);
   const data = structuredClone(current);
   change(data);
+  if (data.date !== current.date) throw Error("invalid");
   validate(data);
   const table = client.from("fitcal_days");
   const query = version

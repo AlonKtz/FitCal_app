@@ -32,7 +32,10 @@ export const days = db.table<Day, string>("days");
 export function validate(d: Day) {
   const valid = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1e7;
   if (
+    typeof d.date !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ||
+    !Number.isFinite(Date.parse(d.date)) ||
+    new Date(d.date).toISOString().slice(0, 10) !== d.date ||
     !Number.isInteger(d.mode) ||
     d.mode < 0 ||
     d.mode > 5 ||
@@ -45,6 +48,8 @@ export function validate(d: Day) {
     !d.meals.every(
       (m) =>
         typeof m.id === "string" &&
+        m.id.trim().length > 0 &&
+        m.id.length <= 128 &&
         typeof m.name === "string" &&
         m.name.trim() &&
         m.name.length <= 100 &&
