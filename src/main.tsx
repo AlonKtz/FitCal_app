@@ -1,4 +1,6 @@
 import { groupMeals, mealTitle, precision } from "./meals.ts";
+import { validNutrition } from "./nutrition.ts";
+import { MealEditor } from "./MealEditor.tsx";
 import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
 import { MealChat } from "./MealChat.tsx";
 import React, { useState, useEffect, useRef } from "react";
@@ -85,6 +87,7 @@ function App() {
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [count, more] = useState(10);
+  const [editing, setEditing] = useState("");
   const [ios, setIos] = useState(true);
   const [composer, setComposer] = useState<HTMLDivElement | null>(null);
   const ai = cloudMode && import.meta.env.VITE_GEMINI_ENABLED === "true";
@@ -119,25 +122,31 @@ function App() {
     } else dialog.current?.close();
     fail("");
     more(10);
+    setEditing("");
   }, [panel]);
   function report(e: unknown) {
     const code = e instanceof Error ? e.message : "unknown";
     console.error("FitCal", e instanceof Error ? e.name : "error");
     fail(
-      code === "conflict"
+      code === "nutrition"
         ? t(
-            "היום השתנה במכשיר אחר. רעננו לפני עריכה",
-            "Day changed elsewhere. Reload before editing",
+            "בדקו משקל חיובי וערכים ל־100 גרם או למנה לפי הבחירה.",
+            "Check weight and per-100g or serving values.",
           )
-        : code === "limit"
+        : code === "conflict"
           ? t(
-              "יותר מדי פעולות. נסו שוב בעוד דקה",
-              "Too many changes. Retry in one minute",
+              "היום השתנה במכשיר אחר. רעננו לפני עריכה",
+              "Day changed elsewhere. Reload before editing",
             )
-          : t(
-              "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
-              "Operation failed. Check data and storage and retry",
-            ),
+          : code === "limit"
+            ? t(
+                "יותר מדי פעולות. נסו שוב בעוד דקה",
+                "Too many changes. Retry in one minute",
+              )
+            : t(
+                "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
+                "Operation failed. Check data and storage and retry",
+              ),
     );
   }
   useEffect(() => {
@@ -240,9 +249,22 @@ function App() {
           };
         const grams = n("grams"),
           scale = data.get("basis") === "100" ? grams / 100 : 1;
-        if (scale === 0) throw Error("grams");
+        const base = data.get("basis") === "100" ? 1 : grams / 100;
+        if (
+          !base ||
+          grams > 10000 ||
+          !validNutrition({
+            kcal: n("kcal") / base,
+            p: n("p") / base,
+            c: n("c") / base,
+            f: n("f") / base,
+          })
+        )
+          throw Error("nutrition");
         add(row, {
           id,
+          source: "label",
+          lookup: String(data.get("lookup") || "") || undefined,
           name: String(data.get("name")).trim(),
           grams,
           kcal: n("kcal") * scale,
@@ -547,38 +569,66 @@ function App() {
             <p>
               {date} · <bdi>{fmt(eaten)} kcal</bdi>
             </p>
-            {groups.slice(0, count).map((group) => (
-              <article key={group.id}>
-                <h3>
-                  {mealTitle(group.items, en)} <bdi>{fmt(group.kcal)} kcal</bdi>
-                </h3>
-                {breakdown(group)}
-                {group.items.map((m) => (
-                  <div className="row" key={m.id}>
-                    <div>
-                      {m.name} ·{" "}
-                      <bdi>
-                        {m.grams ? m.grams + "g · " : ""}
-                        {precision(m.kcal)} kcal
-                      </bdi>
-                      {breakdown(m)}
+            {groups.slice(0, count).map((group) =>
+              editing === group.id ? (
+                <MealEditor
+                  key={group.id}
+                  group={group}
+                  busy={busy}
+                  t={t}
+                  save={save}
+                  done={() => setEditing("")}
+                />
+              ) : (
+                <article key={group.id}>
+                  <h3>
+                    {mealTitle(group.items, en)}{" "}
+                    <bdi>{fmt(group.kcal)} kcal</bdi>
+                  </h3>
+                  {breakdown(group)}
+                  <button
+                    className="edit-action"
+                    disabled={busy || !!editing}
+                    onClick={() => setEditing(group.id)}
+                  >
+                    {t("עריכת ארוחה", "Edit meal")}
+                  </button>
+                  {group.items.map((m) => (
+                    <div className="row" key={m.id}>
+                      <div>
+                        {m.name} ·{" "}
+                        <bdi>
+                          {m.grams ? m.grams + "g · " : ""}
+                          {precision(m.kcal)} kcal
+                        </bdi>
+                        {m.source && (
+                          <small className="origin">
+                            {m.source === "catalog"
+                              ? t("מאגר ישראלי", "Israeli catalog")
+                              : m.source === "estimate"
+                                ? t("הערכת Gemini", "Gemini estimate")
+                                : t("הזנה ידנית", "Manual")}
+                          </small>
+                        )}
+                        {breakdown(m)}
+                      </div>
+                      <button
+                        disabled={busy || !!editing}
+                        aria-label={t("מחיקה", "Delete") + " " + m.name}
+                        onClick={() =>
+                          confirm(t("למחוק את הרשומה?", "Delete entry?")) &&
+                          save((row) => {
+                            row.meals = row.meals.filter((v) => v.id !== m.id);
+                          }, false)
+                        }
+                      >
+                        <Trash2 />
+                      </button>
                     </div>
-                    <button
-                      disabled={busy}
-                      aria-label={t("מחיקה", "Delete") + " " + m.name}
-                      onClick={() =>
-                        confirm(t("למחוק את הרשומה?", "Delete entry?")) &&
-                        save((row) => {
-                          row.meals = row.meals.filter((v) => v.id !== m.id);
-                        }, false)
-                      }
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))}
-              </article>
-            ))}
+                  ))}
+                </article>
+              ),
+            )}
             {count < groups.length && (
               <button onClick={() => more(count + 10)}>
                 {t("עוד", "More")}

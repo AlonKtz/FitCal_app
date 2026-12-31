@@ -131,6 +131,20 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await expect(
     page.locator("article").first().locator(".breakdown"),
   ).toHaveCount(4);
+  const editMeal = page.locator("article .edit-action").first();
+  await editMeal.click();
+  await page.locator(".editor .weight").first().fill("100");
+  await page.getByText("ביטול", { exact: true }).click();
+  await expect(page.locator("article").first()).toContainText("215g");
+  await editMeal.click();
+  await page.locator(".editor .weight").first().fill("100");
+  await page.getByLabel("שם הארוחה").fill("ארוחת בדיקה");
+  await page.getByText("+ הוספת מרכיב").click();
+  await page.locator(".editor input[type=search]").last().fill("אורז מבושל");
+  await page.locator(".editor .matches button").first().click();
+  await page.getByText("שמירת שינויים").click();
+  await expect(page.locator("article").first().locator(".row")).toHaveCount(4);
+  await expect(page.locator("article").first()).toContainText("ארוחת בדיקה");
   await page.keyboard.press("Escape");
   await page.reload();
   await start();

@@ -16,7 +16,68 @@ const normalize = (s: string) =>
     .replace(/(\d)\s*אחוז(?:ים)?/g, "$1%")
     .replace(/[,%־-]/g, " ")
     .trim();
+export function validNutrition({
+  kcal,
+  p,
+  c,
+  f,
+}: {
+  kcal: number;
+  p: number;
+  c: number;
+  f: number;
+}) {
+  return (
+    [kcal, p, c, f].every((v) => Number.isFinite(v) && v >= 0) &&
+    kcal <= 910 &&
+    p <= 100 &&
+    c <= 100 &&
+    f <= 100 &&
+    p + c + f <= 103
+  );
+}
+export function unusualEnergy({
+  kcal,
+  p,
+  c,
+  f,
+}: {
+  kcal: number;
+  p: number;
+  c: number;
+  f: number;
+}) {
+  return Math.abs(kcal - (4 * (p + c) + 9 * f)) > Math.max(30, kcal * 0.2);
+}
+function staple(rows: Food[], q: string) {
+  const part = q.match(
+    /^(פסטה|ספגטי|קינואה|כוסמת|בורגול|עדשים|שעועית לבנה)( מלאה| מחיטה מלאה)? (לפני בישול|אחרי בישול|לא מבושל(?:ת|ות|ים)?|מבושל(?:ת|ות|ים)?|יבש(?:ה|ות|ים)?|חי(?:ה|ות|ים)?|נא(?:ה|ות|ים)?)$/,
+  );
+  if (!part) return;
+  const cooked = /^(מבושל|אחרי)/.test(part[3]);
+  const pasta = ["פסטה", "ספגטי"].includes(part[1]);
+  const options = rows.filter(([name]) => {
+    if (
+      pasta
+        ? !name.startsWith("אטריות/פסטה") ||
+          !name.includes("חיטה") ||
+          name.includes("מלאה") !== !!part[2]
+        : !name.startsWith(part[1])
+    )
+      return false;
+    const prepared = name.includes("מבושל") && !name.includes("לא מבושל");
+    return cooked ? prepared : !prepared && /לא מבושל|יבש/.test(name);
+  });
+  return {
+    options,
+    preferred: options.find(([n]) =>
+      cooked ? /ללא תוספת (שומן|שמן)/.test(n) : true,
+    ),
+  };
+}
 export function search(rows: Food[], query: string) {
+  const direct = staple(rows, normalize(query).replace(/\s+/g, " "));
+  if (direct) return direct.options;
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   const rank = (row: Food) => {
@@ -30,9 +91,19 @@ export function search(rows: Food[], query: string) {
     .filter((row) => {
       const name = normalize(row[0] + " " + row[5]);
       if (
-        terms.includes("מבושל") &&
+        terms.some((w) => /^מבושל(?:ת|ות|ים)?$/.test(w)) &&
         !terms.includes("לא") &&
         name.includes("לא מבושל")
+      )
+        return false;
+      const percentages = [...query.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|אחוז)/g)];
+      if (
+        percentages.some(
+          (m) =>
+            ![...row[0].matchAll(/(\d+(?:\.\d+)?)\s*%/g)].some(
+              (n) => Number(n[1]) === Number(m[1]),
+            ),
+        )
       )
         return false;
       return terms.every((word) =>
@@ -52,7 +123,9 @@ export function loadCatalog() {
       if (!r.ok) throw Error("catalog");
       const rows = await r.json();
       if (!Array.isArray(rows) || !rows.length) throw Error("catalog");
-      return rows as Food[];
+      return (rows as Food[]).filter(([, kcal, p, c, f]) =>
+        validNutrition({ kcal, p, c, f }),
+      );
     })
     .catch((e) => {
       catalog = undefined;
@@ -120,6 +193,8 @@ export function matchFood(rows: Food[], query: string, saved?: string | null) {
 }
 function candidates(rows: Food[], query: string) {
   const q = normalize(query).replace(/\s+/g, " ");
+  const direct = staple(rows, q);
+  if (direct) return direct;
   if (
     /^אורז( (לבן|מלא|נא|יבש|חי|לא מבושל|לפני בישול|אחרי בישול|מבושל))*$/.test(q)
   ) {
@@ -183,7 +258,15 @@ function candidates(rows: Food[], query: string) {
           ? "בגריל,"
           : "צלוי,";
     const options = rows.filter(
-      (r) => r[0].startsWith("בשר עוף, חזה,") && /ללא עצם|לא מבושל/.test(r[0]),
+      ([n]) =>
+        n.startsWith("בשר עוף, חזה,") &&
+        /ללא עצם|לא מבושל/.test(n) &&
+        (!raw || n.includes("לא מבושל")) &&
+        (raw ||
+          !/(מבושל|צלוי|בגריל|אחרי בישול)/.test(q) ||
+          !n.includes("לא מבושל")) &&
+        (!q.includes("עם עור") || n.includes("עם עור")) &&
+        (!q.includes("ללא עור") || n.includes("ללא עור")),
     );
     const preferred = options.find(
       (r) =>

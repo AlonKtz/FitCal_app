@@ -16,6 +16,7 @@ export function groupMeals(rows: Meal[]) {
   });
 }
 export function mealTitle(items: Meal[], en: boolean) {
+  if (items[0]?.title) return items[0].title;
   const names = Array.from(
     new Set(
       items.map(({ name }) => {

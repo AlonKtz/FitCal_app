@@ -1,5 +1,8 @@
 import Dexie from "dexie";
 export type Meal = {
+  title?: string;
+  source?: "catalog" | "label" | "estimate";
+  lookup?: string;
   id: string;
   name: string;
   grams: number;
@@ -55,6 +58,12 @@ export function validate(d: Day) {
         typeof m.name === "string" &&
         m.name.trim() &&
         m.name.length <= 100 &&
+        (m.title === undefined ||
+          (typeof m.title === "string" && m.title.length <= 60)) &&
+        (m.lookup === undefined ||
+          (typeof m.lookup === "string" && m.lookup.length <= 256)) &&
+        (m.source === undefined ||
+          ["catalog", "label", "estimate"].includes(m.source)) &&
         [m.grams, m.kcal, m.p, m.c, m.f].every(valid),
     )
   )

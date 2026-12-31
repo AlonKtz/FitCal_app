@@ -3,6 +3,8 @@ import { useState, useRef, useEffect } from "react";
 import { Plus, Camera, Send, X } from "lucide-react";
 import { type Meal, add, type Day } from "./store.ts";
 import {
+  validNutrition,
+  unusualEnergy,
   loadCatalog,
   matchFood,
   foodKey,
@@ -504,6 +506,8 @@ export function MealChat({
                 const scale = m.grams / 100;
                 add(d, {
                   ...m,
+                  source: slots[i]?.options.length ? "catalog" : "estimate",
+                  lookup: slots[i]?.lookup || undefined,
                   id: token.current + "-" + i,
                   kcal: m.kcal * scale,
                   p: m.p * scale,
@@ -531,6 +535,23 @@ export function MealChat({
               )}
               {slots[i] && !slots[i].options.length && (
                 <small>Gemini · {slots[i].query}</small>
+              )}
+              {!validNutrition(m) ? (
+                <p role="alert">
+                  {t(
+                    "ערכים לא תקינים ל־100 גרם. הזינו מהתווית.",
+                    "Invalid per-100g values. Enter manually.",
+                  )}
+                </p>
+              ) : (
+                unusualEnergy(m) && (
+                  <small>
+                    {t(
+                      "פער בין הקלוריות למאקרו. מומלץ לאמת מול התווית.",
+                      "Energy and macros differ. Check the label.",
+                    )}
+                  </small>
+                )
               )}
               <label>
                 {m.name} · {Math.round((m.kcal * m.grams) / 100)} kcal ·{" "}
@@ -584,7 +605,10 @@ export function MealChat({
               )}
             </div>
           ))}
-          <button className="primary" disabled={busy}>
+          <button
+            className="primary"
+            disabled={busy || !items.every(validNutrition)}
+          >
             {t("אישור ושמירה", "Confirm and save")} ·{" "}
             {Math.round(
               items.reduce((sum, m) => sum + (m.kcal * m.grams) / 100, 0),
