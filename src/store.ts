@@ -12,6 +12,7 @@ export type Meal = {
   f: number;
 };
 export type Day = {
+  weight?: number;
   foodChoices?: { lookup: string; product: string }[];
   foodChoice?: { lookup: string; product: string };
   date: string;
@@ -44,6 +45,8 @@ export function validate(d: Day) {
     !Number.isInteger(d.mode) ||
     d.mode < 0 ||
     d.mode > 5 ||
+    (d.weight !== undefined &&
+      (!Number.isFinite(d.weight) || d.weight < 1 || d.weight > 700)) ||
     !Array.isArray(d.targets) ||
     d.targets.length !== 3 ||
     ![...d.targets, d.steps, d.active, d.goal].every(valid) ||

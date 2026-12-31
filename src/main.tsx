@@ -1,4 +1,6 @@
+import { History } from "./History.tsx";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
+import { ArchivePanel } from "./ArchivePanel.tsx";
 import { validNutrition } from "./nutrition.ts";
 import { MealEditor } from "./MealEditor.tsx";
 import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
@@ -12,6 +14,7 @@ import {
   Flame,
   Footprints,
   Menu,
+  ChartLine,
   Smartphone,
   House,
   BookOpen,
@@ -100,6 +103,7 @@ function App() {
   ).split("|");
   const macros = t("חלבון|פחמימות|שומן", "Protein|Carbs|Fat").split("|");
   const titles: Record<string, string> = {
+    history: t("מעקב וארוחות קודמות", "Trends & past meals"),
     menu: t("תפריט", "Menu"),
     install: t("הוספה למסך הבית", "Add to Home Screen"),
     chat: t("זיהוי ארוחה", "Meal analysis"),
@@ -292,6 +296,7 @@ function App() {
     ["", t("בית", "Home"), House],
     ["journal", titles.journal, BookOpen],
     ["activity", titles.activity, Activity],
+    ["history", titles.history, ChartLine],
     ["install", titles.install, Smartphone],
     ["settings", titles.settings, Settings],
   ] as const;
@@ -460,6 +465,15 @@ function App() {
               </button>
             ))}
           </nav>
+        ) : panel === "history" ? (
+          <History
+            t={t}
+            day={d}
+            en={en}
+            busy={busy}
+            cloud={cloudMode}
+            save={save}
+          />
         ) : panel === "install" ? (
           <>
             <div className="platform">
@@ -509,7 +523,8 @@ function App() {
             </button>
             {cloudMode ? (
               <>
-                <p>Supabase · ☁</p>
+                <ArchivePanel t={t} />
+                <Privacy t={t} />
                 <Logout />
               </>
             ) : (
@@ -774,8 +789,34 @@ function Gate() {
           </p>
         </>
       )}
+      <Privacy t={t} />
       <Credit en={en} />
     </main>
+  );
+}
+function Privacy({ t }: { t: (a: string, b: string) => string }) {
+  return (
+    <details className="privacy">
+      <summary>{t("איך הנתונים נשמרים", "How your data is used")}</summary>
+      <p>
+        {t(
+          "Google משמשת להתחברות. היומן, היעדים, הפעילות והעדפות המזון נשמרים ב־Supabase לפי החשבון שלך. השפה נשמרת בדפדפן.",
+          "Google handles sign-in. Supabase stores your journal, goals, activity and food preferences for your account. Language is saved in your browser.",
+        )}
+      </p>
+      <p>
+        {t(
+          "חיפוש מזון במאגר מתבצע במכשיר. כשנדרשת הערכה ולאחר אישור בלשונית, תיאור או תמונה נשלחים ל־Gemini דרך השרת. במסלול החינמי התוכן עשוי לשמש לבדיקה ולאימון. אין לשלוח מידע מזהה או רגיש.",
+          "Catalog search runs locally. After consent in this tab, descriptions or photos for estimates go to Gemini via the server. Free-tier inputs may be reviewed or used for training. Omit identifying or sensitive data.",
+        )}
+      </p>
+      <p>
+        {t(
+          "אפשר להוריד את היומן בהגדרות ולמחוק מרכיבים ביומן. התנתקות אינה מוחקת חשבון.",
+          "Download your journal in settings and delete ingredients in the journal. Signing out does not delete your account.",
+        )}
+      </p>
+    </details>
   );
 }
 function Logout() {

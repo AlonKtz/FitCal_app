@@ -61,6 +61,22 @@ export async function preferredFood(
     .throwOnError();
   return data?.product;
 }
+export async function history(date: string): Promise<Day[]> {
+  const since = new Date(date);
+  since.setUTCDate(since.getUTCDate() - 29);
+  const { data } = await client
+    .from("fitcal_days")
+    .select("day,data")
+    .gte("day", since.toISOString().slice(0, 10))
+    .lt("day", date)
+    .order("day", { ascending: false })
+    .limit(29)
+    .throwOnError();
+  return data.map((r) => {
+    if (r.day !== r.data.date || r.day >= date) throw Error("invalid");
+    return validate(r.data);
+  });
+}
 const versions = new WeakMap<Day, number>();
 export async function loadDay(date: string) {
   const { data } = await client

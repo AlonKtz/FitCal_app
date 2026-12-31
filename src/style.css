@@ -785,3 +785,27 @@ nav button:hover,
   display: block;
   color: #b1bdaf;
 }
+.trend {
+  width: 100%;
+  background: linear-gradient(#ffffff05, #cbff380c);
+  border-radius: 14px;
+  margin-block: 12px;
+}
+.history summary,
+.settings summary,
+.privacy summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+.history details,
+.settings details {
+  border-bottom: var(--line);
+}
+.history h2 {
+  font-size: 1.2rem;
+}
+.privacy p {
+  text-align: start;
+  font-size: 0.9rem;
+  color: #cad0cb;
+}

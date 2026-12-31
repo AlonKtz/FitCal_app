@@ -6,11 +6,10 @@ on:
 permissions: {}
 jobs:
   check:
-    if: vars.FITCAL_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 1
     env:
-      URL: ${{ vars.FITCAL_URL }}
+      URL: ${{ vars.FITCAL_URL || 'https://alonktz.github.io/FitCal_app/' }}
     steps:
       - name: Check dashboard and application bundle
         run: |

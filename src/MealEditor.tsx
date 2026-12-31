@@ -96,17 +96,15 @@ export function MealEditor({
 }) {
   const [items, set] = useState(() => group.items.map(draft)),
     [title, rename] = useState(group.items[0].title || "");
-  const totals = items
-    .map(calculate)
-    .reduce(
-      (a, m) => ({
-        kcal: a.kcal + m.kcal,
-        p: a.p + m.p,
-        c: a.c + m.c,
-        f: a.f + m.f,
-      }),
-      { kcal: 0, p: 0, c: 0, f: 0 },
-    );
+  const totals = items.map(calculate).reduce(
+    (a, m) => ({
+      kcal: a.kcal + m.kcal,
+      p: a.p + m.p,
+      c: a.c + m.c,
+      f: a.f + m.f,
+    }),
+    { kcal: 0, p: 0, c: 0, f: 0 },
+  );
   function update(i: number, d: Draft) {
     set(items.map((m, j) => (j === i ? d : m)));
   }
@@ -154,7 +152,9 @@ export function MealEditor({
                   onChange={(e) => update(i, { ...d, grams: e.target.value })}
                 />
               </label>
-              <details open={!group.items.some(m=>m.id===d.id)||undefined}>
+              <details
+                open={!group.items.some((m) => m.id === d.id) || undefined}
+              >
                 <summary>
                   {t(
                     "החלפת מוצר או תיקון תווית",
@@ -170,7 +170,11 @@ export function MealEditor({
                         d,
                         food,
                         d.lookup &&
-                          d.lookup.split(" ").every(w=>foodKey(food[0]).split(" ").includes(w))
+                          d.lookup
+                            .split(" ")
+                            .every((w) =>
+                              foodKey(food[0]).split(" ").includes(w),
+                            )
                           ? d.lookup
                           : key,
                       ),

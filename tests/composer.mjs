@@ -13,6 +13,7 @@ try {
       body: `
 export const owner=async()=>true
 export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
+export const history=async()=>[]
 export const loadDay=async date=>({date,steps:0,active:0,mode:1,goal:2000,targets:[100,150,50],meals:[]})
 export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);for(const c of copy.foodChoices||[])localStorage.setItem('mock:'+c.lookup,c.product);delete copy.foodChoices;if(copy.foodChoice){localStorage.setItem('mock:'+copy.foodChoice.lookup,copy.foodChoice.product);delete copy.foodChoice}return copy}
 export const preferences=async keys=>new Map(keys.map(k=>[k,localStorage.getItem('mock:'+k)]))
@@ -146,6 +147,17 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await expect(page.locator("article").first().locator(".row")).toHaveCount(4);
   await expect(page.locator("article").first()).toContainText("ארוחת בדיקה");
   await page.keyboard.press("Escape");
+  await page.locator(".hamburger").click();
+  await page.getByText("מעקב וארוחות קודמות", { exact: true }).click();
+  await page.fill("input[name=weight]", "82.35");
+  await page.getByText("שמירת משקל", { exact: true }).click();
+  await expect(page.getByText("המשקל נשמר", { exact: true })).toBeVisible();
+  await page
+    .locator(".history summary")
+    .filter({ hasText: "ארוחת בדיקה" })
+    .click();
+  await page.locator(".history details[open]").getByText(/הוספה לתאריך/).click();
+  await expect(page.locator(".recent")).toContainText("ארוחת בדיקה");
   await page.reload();
   await start();
   await field.fill(meal);
