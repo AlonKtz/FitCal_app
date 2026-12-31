@@ -42,6 +42,14 @@ export async function owner() {
   }
   return !!result.data;
 }
+export async function preferences(keys: string[]) {
+  const { data } = await client
+    .from("fitcal_food_preferences")
+    .select("lookup,product")
+    .in("lookup", [...new Set(keys)])
+    .throwOnError();
+  return new Map<string, string>(data.map((r) => [r.lookup, r.product]));
+}
 export async function preferredFood(
   lookup: string,
 ): Promise<string | undefined> {
@@ -100,6 +108,7 @@ export async function writeDay(current: Day, change: (d: Day) => void) {
     throw Error("conflict");
   if (result.error) throw result.error;
   delete data.foodChoice;
+  delete data.foodChoices;
   versions.set(data, result.data!.revision);
   return data;
 }

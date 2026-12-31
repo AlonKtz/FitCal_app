@@ -6,10 +6,22 @@ import {
   loadCatalog,
   matchFood,
   foodKey,
-  weighedProduct,
+  weighedMeal,
   type Food,
 } from "./nutrition.ts";
 type Item = Omit<Meal, "id">;
+type Slot = {
+  query: string;
+  weight: number;
+  options: Food[];
+  lookup: string;
+  usual: boolean;
+  choice?: Day["foodChoice"];
+  item?: Item;
+};
+function portion([name, kcal, p, c, f]: Food, grams: number): Item {
+  return { name: name.slice(0, 100), grams, kcal, p, c, f };
+}
 async function jpeg(file: File) {
   if (file.size > 10000000 || !file.type.startsWith("image/")) throw Error();
   const img = await createImageBitmap(file);
@@ -54,30 +66,37 @@ export function MealChat({
     lock = useRef(false);
   const upload = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
-  const [matches, setMatches] = useState<Food[]>([]),
-    [alternatives, setAlternatives] = useState<Food[]>([]),
-    [choice, setChoice] = useState<Day["foodChoice"]>(),
-    [lookup, setLookup] = useState(""),
-    [usual, setUsual] = useState(false),
-    [portion, setPortion] = useState(0),
+  const [slots, setSlots] = useState<Slot[]>([]),
+    [editing, edit] = useState(-1),
     [limit, setLimit] = useState(6),
     [source, setSource] = useState(""),
     [lookupFailed, setLookupFailed] = useState(false);
-  function selectFood([name, kcal, p, c, f]: Food, grams: number) {
-    token.current = crypto.randomUUID();
-    setMatches([]);
-    setItems([{ name: name.slice(0, 100), grams, kcal, p, c, f }]);
-    setSource(t("מאגר משרד הבריאות · ישראל", "Israel Ministry of Health"));
-    setReply("");
+  const current = slots[editing],
+    matches = current?.options ?? [];
+  function review(next: Slot[]) {
+    setSlots(next);
+    setLimit(6);
+    const index = next.findIndex((s) => !s.item);
+    edit(index);
+    if (index === -1) setItems(next.map((s) => s.item!));
+  }
+  function selectFood(food: Food) {
+    const next = slots.map((s, i) => ({ ...s, item: items[i] ?? s.item }));
+    next[editing] = {
+      ...current,
+      usual: false,
+      choice: current.lookup
+        ? { lookup: current.lookup, product: food[0] }
+        : undefined,
+      item: portion(food, items[editing]?.grams ?? current.weight),
+    };
+    review(next);
   }
   useEffect(() => {
     if (!active) {
       generation.current++;
-      setMatches([]);
-      setAlternatives([]);
-      setChoice(undefined);
-      setLookup("");
-      setUsual(false);
+      setSlots([]);
+      edit(-1);
       setLimit(6);
       setSource("");
       setLookupFailed(false);
@@ -99,18 +118,26 @@ export function MealChat({
     wait(true);
     fail("");
     setItems([]);
-    setMatches([]);
-    setChoice(undefined);
-    setLookup("");
-    setUsual(false);
-    setAlternatives([]);
+    setSlots([]);
+    edit(-1);
     setLookupFailed(false);
     setSource("");
     setReply("");
     try {
-      const weighed = !image && !thread ? weighedProduct(text) : undefined;
+      const weighed = !image && !thread ? weighedMeal(text) : undefined;
+      const prompt = thread + text;
       if (weighed) {
-        if (weighed.weight <= 0 || weighed.weight > 10000) {
+        if (!weighed.length) {
+          setLookupFailed(true);
+          fail(
+            t(
+              "יש להפריד בפסיק בין המוצרים ולציין משקל לכל מוצר (עד 20 מוצרים)",
+              "Separate up to 20 products with commas and specify each weight",
+            ),
+          );
+          return;
+        }
+        if (weighed.some((w) => w.weight <= 0 || w.weight > 10000)) {
           setLookupFailed(true);
           fail(
             t(
@@ -135,54 +162,108 @@ export function MealChat({
           return;
         }
         if (request !== generation.current) return;
-        const key = foodKey(weighed.query);
-        const { options: found, preferred: defaultFood } = matchFood(
-          rows,
-          weighed.query,
-        );
-        let saved: string | undefined;
-        if (found.length > 1 && key && key.length <= 256) {
-          saved = await import("./cloud.ts")
-            .then((c) => c.preferredFood(key))
-            .catch(() => {
-              if (request === generation.current)
-                fail(
-                  t(
-                    "ההעדפה לא נטענה. כדאי לבדוק את המוצר לפני השמירה.",
-                    "Preference unavailable. Check the product before saving.",
-                  ),
-                );
-              return undefined;
-            });
+        const next: Slot[] = weighed.map((w) => {
+          const key = foodKey(w.query);
+          const { options, preferred } = matchFood(rows, w.query);
+          const food =
+            preferred ?? (options.length === 1 ? options[0] : undefined);
+          return {
+            ...w,
+            options,
+            lookup: options.length > 1 && key.length <= 256 ? key : "",
+            usual: false,
+            item: food ? portion(food, w.weight) : undefined,
+          };
+        });
+        const keys = next.map((s) => s.lookup).filter(Boolean);
+        if (keys.length) {
+          try {
+            const saved = await (await import("./cloud.ts")).preferences(keys);
+            for (const s of next) {
+              const food = s.options.find((f) => f[0] === saved.get(s.lookup));
+              if (food) {
+                s.item = portion(food, s.weight);
+                s.usual = true;
+              }
+            }
+          } catch {
+            if (request === generation.current)
+              fail(
+                t(
+                  "ההעדפות לא נטענו. בדקו את המוצרים לפני השמירה.",
+                  "Preferences unavailable. Check products before saving.",
+                ),
+              );
+          }
           if (request !== generation.current) return;
-          setLookup(key);
         }
-        const remembered = found.find((r) => r[0] === saved);
-        const preferred = remembered ?? defaultFood;
-        setUsual(!!remembered);
-        setPortion(weighed.weight);
-        setAlternatives(found);
-        if (preferred || found.length === 1) {
-          selectFood(preferred ?? found[0], weighed.weight);
-          return;
-        }
-        if (found.length) {
-          setMatches(found);
-          setLimit(6);
+        const missing = next.filter((s) => !s.options.length);
+        token.current = crypto.randomUUID();
+        if (!missing.length) {
+          setSource(
+            t("מאגר משרד הבריאות · ישראל", "Israel Ministry of Health"),
+          );
+          review(next);
           return;
         }
         setSource(
-          t(
-            "לא נמצאה התאמה במאגר הישראלי · הערכת Gemini",
-            "No Israeli catalog match · Gemini estimate",
-          ),
+          t("הערכת Gemini רק עבור: ", "Gemini estimate only for: ") +
+            missing.map((s) => s.query).join(", "),
         );
+        if (!approved) return;
+        if (next.length > 1) {
+          if (missing.length > 12) {
+            setLookupFailed(true);
+            fail(
+              t(
+                "אפשר להעריך עד 12 מוצרים בהודעה",
+                "Estimate up to 12 products per message",
+              ),
+            );
+            return;
+          }
+          const { client } = await import("./cloud.ts");
+          const { data, error } = await client.functions.invoke("meal", {
+            body: {
+              text:
+                "החזר פריט נפרד לכל שורה לפי הסדר, עם המשקל הנתון:\n" +
+                missing
+                  .map((s) => s.query + " " + s.weight + " גרם")
+                  .join("\n"),
+              image: "",
+              id: token.current,
+            },
+            signal: AbortSignal.timeout(27000),
+          });
+          if (request !== generation.current) return;
+          if (error) throw error;
+          if (
+            data.items.length !== missing.length ||
+            (missing.length > 1 &&
+              missing.some((s, i) => data.items[i].grams !== s.weight))
+          ) {
+            setReply(data.reply);
+            fail(
+              t(
+                "לא התקבלה הערכה נפרדת לכל מוצר. אפשר לדייק את הפירוט בהודעה ולשלוח שוב.",
+                "Could not match every estimate. Edit the description and retry.",
+              ),
+            );
+            return;
+          }
+          setReply(data.reply);
+          missing.forEach((s, i) => {
+            s.item = { ...data.items[i], grams: s.weight };
+          });
+          review(next);
+          return;
+        }
       }
       if (!approved) return;
       const { client } = await import("./cloud.ts");
       const id = crypto.randomUUID();
       const { data, error } = await client.functions.invoke("meal", {
-        body: { text: thread + text, image, id },
+        body: { text: prompt, image, id },
         signal: AbortSignal.timeout(27000),
       });
       if (request !== generation.current) return;
@@ -196,7 +277,7 @@ export function MealChat({
       setReply(!data.items.length && context.length < 1450 ? "" : data.reply);
       setItems(
         weighed && data.items.length === 1
-          ? [{ ...data.items[0], grams: weighed.weight }]
+          ? [{ ...data.items[0], grams: weighed[0].weight }]
           : data.items,
       );
     } catch (e: any) {
@@ -340,17 +421,12 @@ export function MealChat({
               "Choose a product · Israel Ministry of Health",
             )}
           </p>
+          <strong>
+            {current.query} · {items[editing]?.grams ?? current.weight} g
+          </strong>
           <div className="matches">
             {matches.slice(0, limit).map((food, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  if (lookup) setChoice({ lookup, product: food[0] });
-                  setUsual(false);
-                  selectFood(food, portion);
-                }}
-              >
+              <button key={i} type="button" onClick={() => selectFood(food)}>
                 {food[0]} <bdi>{food[1]} kcal / 100g</bdi>
               </button>
             ))}
@@ -403,35 +479,15 @@ export function MealChat({
       <p aria-live="polite" dir="auto">
         {reply}
       </p>
-      {usual && <small>{t("הבחירה הקבועה שלך", "Your usual choice")}</small>}
-      {choice && (
-        <small>
-          {t(
-            "הבחירה שלך תישמר בחשבון לאחר שמירת הארוחה",
-            "Your choice will sync when you save the meal",
-          )}
-        </small>
-      )}
-      {items.length > 0 && alternatives.length > 1 && (
-        <button
-          type="button"
-          disabled={busy}
-          className="manual"
-          onClick={() => {
-            setPortion(items[0].grams || portion);
-            setMatches(alternatives);
-            setItems([]);
-          }}
-        >
-          {t("החלפת מוצר", "Change product")}
-        </button>
-      )}
-      {items.length > 0 && (
+      {editing < 0 && items.length > 0 && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             const saved = await save((d) => {
-              if (choice) d.foodChoice = choice;
+              const choices = slots.flatMap((s) =>
+                s.choice ? [s.choice] : [],
+              );
+              if (choices.length) d.foodChoices = choices;
               items.forEach((m, i) => {
                 const scale = m.grams / 100;
                 add(d, {
@@ -451,25 +507,51 @@ export function MealChat({
           }}
         >
           {items.map((m, i) => (
-            <label key={i}>
-              {m.name} · {Math.round((m.kcal * m.grams) / 100)} kcal ·{" "}
-              {t("גרם", "grams")}
-              <input
-                required
-                type="number"
-                step="any"
-                min="0.01"
-                max="10000"
-                value={m.grams || ""}
-                onChange={(e) =>
-                  setItems(
-                    items.map((x, j) =>
-                      i === j ? { ...x, grams: Number(e.target.value) } : x,
-                    ),
-                  )
-                }
-              />
-            </label>
+            <div key={i}>
+              {slots[i]?.usual && (
+                <small>{t("הבחירה הקבועה שלך", "Your usual choice")}</small>
+              )}
+              {slots[i]?.choice && (
+                <small>
+                  {t("הבחירה תישמר בחשבון", "Choice will sync on save")}
+                </small>
+              )}
+              {slots[i] && !slots[i].options.length && (
+                <small>Gemini · {slots[i].query}</small>
+              )}
+              <label>
+                {m.name} · {Math.round((m.kcal * m.grams) / 100)} kcal ·{" "}
+                {t("גרם", "grams")}
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  max="10000"
+                  value={m.grams || ""}
+                  onChange={(e) =>
+                    setItems(
+                      items.map((x, j) =>
+                        i === j ? { ...x, grams: Number(e.target.value) } : x,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              {slots[i]?.options.length > 1 && (
+                <button
+                  type="button"
+                  className="manual"
+                  disabled={busy}
+                  onClick={() => {
+                    edit(i);
+                    setLimit(6);
+                  }}
+                >
+                  {t("החלפת מוצר", "Change product")}
+                </button>
+              )}
+            </div>
           ))}
           <button className="primary" disabled={busy}>
             {t("אישור ושמירה", "Confirm and save")} ·{" "}

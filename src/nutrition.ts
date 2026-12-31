@@ -46,12 +46,37 @@ export function loadCatalog() {
       throw e;
     }));
 }
+const quantity =
+  /(?<![\d.])(-?\d+(?:[.,]\d+)?)\s*(?:גרמים|גרם|גר['׳]?|ג['׳]?|grams?|gr|g)(?![\p{L}\d])/giu;
+export function weighedMeal(text: string) {
+  const grams = [...text.matchAll(quantity)];
+  if (!grams.length) return;
+  if (grams.length === 1) {
+    const one = weighedProduct(text);
+    return one ? [one] : undefined;
+  }
+  if (grams.length > 20) return [];
+  const parts = [];
+  let start = 0;
+  for (let i = 1; i < grams.length; i++) {
+    const prev = grams[i - 1],
+      end = prev.index! + prev[0].length;
+    const gap = text.slice(end, grams[i].index);
+    const sep = gap.match(
+      /[,;+\n]\s*(?:ו(?!ניל|פל)|and\s+)?|\s+and\s+|\s+ו(?!ניל|פל)/i,
+    );
+    const prefix = !weighedProduct(text.slice(start, end));
+    const cut = sep ? end + sep.index! : prefix ? grams[i].index! : end;
+    const item = weighedProduct(text.slice(start, cut));
+    if (!item) return [];
+    parts.push(item);
+    start = cut + (sep?.[0].length ?? 0);
+  }
+  const last = weighedProduct(text.slice(start));
+  return last ? [...parts, last] : [];
+}
 export function weighedProduct(text: string) {
-  const matches = [
-    ...text.matchAll(
-      /(?<![\d.])(-?\d+(?:[.,]\d+)?)\s*(?:גרמים|גרם|גר['׳]?|ג['׳]?|grams?|gr|g)(?![\p{L}\d])/giu,
-    ),
-  ];
+  const matches = [...text.matchAll(quantity)];
   if (matches.length !== 1) return;
   const weight = Number(matches[0][1].replace(",", "."));
   const query = text

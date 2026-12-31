@@ -32,3 +32,23 @@ test("PRO yogurt distinguishes fruit, remembers choice and respects percentages"
   assert.equal(matchFood(foods, "יוגורט פרו", fruit[0]).preferred, fruit);
   assert.equal(matchFood(foods, "יוגורט פרו 2.9%", fruit[0]).options[0][1], 74);
 });
+
+import { weighedMeal } from "../src/nutrition.ts";
+test("multiple weights preserve order, percentages and mixed placement", () => {
+  assert.deepEqual(weighedMeal("200 גרם חזה עוף 150 גרם אורז וקוטג׳ 100 גרם"), [
+    { query: "חזה עוף", weight: 200 },
+    { query: "אורז", weight: 150 },
+    { query: "קוטג׳", weight: 100 },
+  ]);
+  for (const text of [
+    "אורז 100g קוטג 5% 125,5 גרם",
+    "100g אורז ו125,5 גרם קוטג 5%",
+    "אורז 100g, 125,5 גרם קוטג 5%",
+  ]) {
+    assert.deepEqual(weighedMeal(text), [
+      { query: "אורז", weight: 100 },
+      { query: "קוטג 5%", weight: 125.5 },
+    ]);
+  }
+  assert.deepEqual(weighedMeal("100g 200g אורז"), []);
+});

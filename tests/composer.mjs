@@ -12,9 +12,10 @@ try {
       contentType: "application/javascript",
       body: `
 export const owner=async()=>true
-export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async()=>({data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
+export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
 export const loadDay=async date=>({date,steps:0,active:0,mode:1,goal:2000,targets:[100,150,50],meals:[]})
-export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);if(copy.foodChoice){localStorage.setItem('mock:'+copy.foodChoice.lookup,copy.foodChoice.product);delete copy.foodChoice}return copy}
+export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);for(const c of copy.foodChoices||[])localStorage.setItem('mock:'+c.lookup,c.product);delete copy.foodChoices;if(copy.foodChoice){localStorage.setItem('mock:'+copy.foodChoice.lookup,copy.foodChoice.product);delete copy.foodChoice}return copy}
+export const preferences=async keys=>new Map(keys.map(k=>[k,localStorage.getItem('mock:'+k)]))
 export const preferredFood=async key=>localStorage.getItem('mock:'+key)
 `,
     }),
@@ -101,6 +102,40 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.locator(".matches button").first().click();
   await page.keyboard.press("Escape");
   await cottage("100 גרם קוטג", 126);
+  await page.keyboard.press("Escape");
+  const meal = "200 גרם חזה עוף 150 גרם אורז וקוטג׳ 100 גרם";
+  await field.fill(meal);
+  await field.press("Enter");
+  await expect(page.locator(".chat strong")).toContainText("אורז");
+  await page.locator(".matches button").first().click();
+  const weights = page.getByRole("spinbutton");
+  await expect(weights).toHaveCount(3);
+  for (const [i, n] of ["200", "150", "100"].entries())
+    await expect(weights.nth(i)).toHaveValue(n);
+  await expect(page.locator(".chat form")).toContainText("9%");
+  await weights.first().fill("215");
+  await page.getByText("החלפת מוצר").last().click();
+  await page
+    .locator(".matches button")
+    .filter({ hasText: "תנובה" })
+    .first()
+    .click();
+  await expect(weights.first()).toHaveValue("215");
+  await page.getByText(/אישור ושמירה/).click();
+  await expect(field).toHaveValue("");
+  await page.reload();
+  await field.fill(meal);
+  await field.press("Enter");
+  await expect(weights).toHaveCount(3);
+  await expect(page.getByText("הבחירה הקבועה שלך")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await field.fill("200 גרם חזה עוף, 75 גרם מוצרבדיקה");
+  await field.press("Enter");
+  await expect(weights).toHaveCount(2);
+  await expect(weights.last()).toHaveValue("75");
+  expect(await page.evaluate(() => sessionStorage.lastPrompt)).not.toContain(
+    "עוף",
+  );
 } finally {
   await browser.close();
   server.httpServer.close();
