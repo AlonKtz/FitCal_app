@@ -57,3 +57,28 @@ test("guard impossible portions and flag inconsistent energy without rewriting d
   assert.ok(unusualEnergy({ kcal: 100, p: 50, c: 0, f: 0 }));
   assert.ok(!unusualEnergy({ kcal: 160, p: 30.1, c: 0, f: 3.8 }));
 });
+import { activityEnergy, targetFromMaintenance } from "../src/calculations.ts";
+test("net activity excludes resting energy and invalid durations", () => {
+  assert.equal(activityEnergy(0, 80, 30), 112);
+  assert.equal(activityEnergy(1, 70, 60), 525);
+  assert.equal(activityEnergy(0, 80, -10), undefined);
+  assert.equal(activityEnergy(0, 80, 1500), undefined);
+});
+test("maintenance math respects cut and bulk direction", () => {
+  assert.equal(targetFromMaintenance(2000, 10, -1), 1800);
+  assert.equal(targetFromMaintenance(2000, 0, 0), 2000);
+  assert.equal(targetFromMaintenance(2000, 5, 1), 2100);
+  assert.equal(targetFromMaintenance(2000, 100, -1), undefined);
+});
+import { barcode, encodeLabel, decodeLabel } from "../src/labels.ts";
+test("personal labels round-trip, reject invalid values and validate identifier digits", () => {
+  assert.equal(barcode("4006381333931"), true);
+  assert.equal(barcode("4006381333932"), false);
+  assert.equal(barcode("00000000"), false);
+  assert.deepEqual(
+    decodeLabel(encodeLabel("אישי", [90, 10, 8, 2])).slice(0, 5),
+    ["אישי", 90, 10, 8, 2],
+  );
+  assert.equal(decodeLabel("label:v1:[1]"), undefined);
+  assert.throws(() => encodeLabel("אישי", [900, 110, 0, 0]));
+});

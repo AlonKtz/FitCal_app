@@ -1,4 +1,5 @@
 import type { Meal, Day } from "./store.ts";
+import { encodeLabel } from "./labels.ts";
 import { validNutrition } from "./nutrition.ts";
 import type { Food } from "./nutrition.ts";
 export const nutrients = ["kcal", "p", "c", "f"] as const;
@@ -10,6 +11,7 @@ export function draft(m: Meal) {
     grams: String(m.grams || ""),
     source: m.source,
     lookup: m.lookup,
+    remember: false,
     choice: "",
     values: nutrients.map((k) => String(Number((m[k] / divisor).toFixed(10)))),
   };
@@ -20,6 +22,7 @@ export function replaceFood(d: Draft, food: Food, lookup: string): Draft {
     ...d,
     name: food[0].slice(0, 100),
     lookup,
+    remember: false,
     choice: food[0],
     source: "catalog",
     values: nutrients.map((_, i) => String(food[i + 1])),
@@ -71,7 +74,16 @@ export function applyEdit(
   day.meals = day.meals.filter((m) => !ids.has(m.id));
   day.meals.splice(index, 0, ...items.reverse());
   const choices = drafts.flatMap((d) =>
-    d.choice && d.lookup ? [{ lookup: d.lookup, product: d.choice }] : [],
+    d.remember && d.lookup
+      ? [
+          {
+            lookup: d.lookup,
+            product: encodeLabel(d.name, d.values.map(Number)),
+          },
+        ]
+      : d.choice && d.lookup
+        ? [{ lookup: d.lookup, product: d.choice }]
+        : [],
   );
   if (choices.length) day.foodChoices = choices;
 }

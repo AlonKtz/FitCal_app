@@ -1,7 +1,10 @@
+import { ActivityFields } from "./Calculators.tsx";
 import { History } from "./History.tsx";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { ArchivePanel } from "./ArchivePanel.tsx";
-import { validNutrition } from "./nutrition.ts";
+import { LabelFields } from "./LabelFields.tsx";
+import { barcode, encodeLabel } from "./labels.ts";
+import { foodKey, validNutrition } from "./nutrition.ts";
 import { MealEditor } from "./MealEditor.tsx";
 import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
 import { MealChat } from "./MealChat.tsx";
@@ -132,25 +135,27 @@ function App() {
     const code = e instanceof Error ? e.message : "unknown";
     console.error("FitCal", e instanceof Error ? e.name : "error");
     fail(
-      code === "nutrition"
-        ? t(
-            "בדקו משקל חיובי וערכים ל־100 גרם או למנה לפי הבחירה.",
-            "Check weight and per-100g or serving values.",
-          )
-        : code === "conflict"
+      code === "barcode"
+        ? t("הברקוד אינו תקין", "Invalid barcode")
+        : code === "nutrition"
           ? t(
-              "היום השתנה במכשיר אחר. רעננו לפני עריכה",
-              "Day changed elsewhere. Reload before editing",
+              "בדקו משקל חיובי וערכים ל־100 גרם או למנה לפי הבחירה.",
+              "Check weight and per-100g or serving values.",
             )
-          : code === "limit"
+          : code === "conflict"
             ? t(
-                "יותר מדי פעולות. נסו שוב בעוד דקה",
-                "Too many changes. Retry in one minute",
+                "היום השתנה במכשיר אחר. רעננו לפני עריכה",
+                "Day changed elsewhere. Reload before editing",
               )
-            : t(
-                "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
-                "Operation failed. Check data and storage and retry",
-              ),
+            : code === "limit"
+              ? t(
+                  "יותר מדי פעולות. נסו שוב בעוד דקה",
+                  "Too many changes. Retry in one minute",
+                )
+              : t(
+                  "הפעולה נכשלה. בדקו את הנתונים והאחסון ונסו שוב",
+                  "Operation failed. Check data and storage and retry",
+                ),
     );
   }
   useEffect(() => {
@@ -265,10 +270,24 @@ function App() {
           })
         )
           throw Error("nutrition");
+        const alias = foodKey(String(data.get("alias") || "")),
+          code = String(data.get("barcode") || "");
+        if (code && !barcode(code)) throw Error("barcode");
+        if (alias || code) {
+          const product = encodeLabel(
+            String(data.get("name")),
+            ["kcal", "p", "c", "f"].map((k) => n(k) / base),
+          );
+          row.foodChoices = [...new Set([alias, code].filter(Boolean))].map(
+            (lookup) => ({ lookup, product }),
+          );
+          delete row.foodChoice;
+        }
         add(row, {
           id,
-          source: "label",
-          lookup: String(data.get("lookup") || "") || undefined,
+          source: data.get("product") && !alias && !code ? "catalog" : "label",
+          lookup:
+            alias || code || String(data.get("lookup") || "") || undefined,
           name: String(data.get("name")).trim(),
           grams,
           kcal: n("kcal") * scale,
@@ -673,15 +692,12 @@ function App() {
             ) : panel === "activity" ? (
               <>
                 {field("steps", t("סך צעדים", "Total steps"), d.steps)}
-                {field(
-                  "active",
-                  t("קלוריות פעילות", "Active calories"),
-                  d.active,
-                )}
+                <ActivityFields t={t} weight={d.weight} active={d.active} />
               </>
             ) : (
               ["p", "c", "f"].map((k, i) => field(k, macros[i] + " (g)", 0))
             )}
+            {panel === "meal" && cloudMode && <LabelFields t={t} />}
             <button disabled={busy} className="primary">
               {busy ? "…" : t("שמירה", "Save")}
             </button>

@@ -809,3 +809,19 @@ nav button:hover,
   font-size: 0.9rem;
   color: #cad0cb;
 }
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.remember input[type="checkbox"] {
+  width: 20px;
+  min-width: 20px;
+  accent-color: var(--green);
+}
+.meal summary,
+.goal summary,
+.activity summary {
+  padding-block: 10px;
+  cursor: pointer;
+}

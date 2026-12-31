@@ -1,3 +1,4 @@
+import { detectCode, decodeLabel, labelPrefix, encodeLabel } from "./labels.ts";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import { Plus, Camera, Send, X } from "lucide-react";
@@ -18,6 +19,7 @@ type Slot = {
   options: Food[];
   lookup: string;
   usual: boolean;
+  personal?: boolean;
   choice?: Day["foodChoice"];
   item?: Item;
 };
@@ -87,8 +89,15 @@ export function MealChat({
     next[editing] = {
       ...current,
       usual: false,
+      personal: food[5] === labelPrefix,
       choice: current.lookup
-        ? { lookup: current.lookup, product: food[0] }
+        ? {
+            lookup: current.lookup,
+            product:
+              food[5] === labelPrefix
+                ? encodeLabel(food[0], food.slice(1, 5) as number[])
+                : food[0],
+          }
         : undefined,
       item: portion(food, items[editing]?.grams ?? current.weight),
     };
@@ -128,6 +137,16 @@ export function MealChat({
     try {
       const weighed = !image && !thread ? weighedMeal(text) : undefined;
       const prompt = thread + text;
+      if (!weighed && /\d{8,14}/.test(text)) {
+        setLookupFailed(true);
+        fail(
+          t(
+            "הוסיפו משקל בגרמים לצד הברקוד",
+            "Add a weight in grams beside the barcode",
+          ),
+        );
+        return;
+      }
       if (weighed) {
         if (!weighed.length) {
           setLookupFailed(true);
@@ -172,7 +191,7 @@ export function MealChat({
           return {
             ...w,
             options,
-            lookup: options.length > 1 && key.length <= 256 ? key : "",
+            lookup: key.length <= 256 ? key : "",
             usual: false,
             item: food ? portion(food, w.weight) : undefined,
           };
@@ -182,7 +201,13 @@ export function MealChat({
           try {
             const saved = await (await import("./cloud.ts")).preferences(keys);
             for (const s of next) {
-              const food = s.options.find((f) => f[0] === saved.get(s.lookup));
+              const custom = decodeLabel(saved.get(s.lookup));
+              if (custom) {
+                s.personal = true;
+                s.options = [custom, ...s.options];
+              }
+              const food =
+                custom ?? s.options.find((f) => f[0] === saved.get(s.lookup));
               if (food) {
                 s.item = portion(food, s.weight);
                 s.usual = true;
@@ -200,10 +225,22 @@ export function MealChat({
           if (request !== generation.current) return;
         }
         const missing = next.filter((s) => !s.options.length);
+        if (missing.some((s) => /\d{8,14}/.test(s.query))) {
+          setLookupFailed(true);
+          fail(
+            t(
+              "הברקוד לא נמצא במוצרים האישיים. הוסיפו אותו בהזנה ידנית.",
+              "Barcode not found. Save it with manual entry.",
+            ),
+          );
+          return;
+        }
         token.current = crypto.randomUUID();
         if (!missing.length) {
           setSource(
-            t("מאגר משרד הבריאות · ישראל", "Israel Ministry of Health"),
+            next.some((s) => s.personal)
+              ? t("כולל ערכים מהתווית האישית", "Includes personal label data")
+              : t("מאגר משרד הבריאות · ישראל", "Israel Ministry of Health"),
           );
           review(next);
           return;
@@ -398,6 +435,20 @@ export function MealChat({
             expand(true);
             setImage("");
             try {
+              const code =
+                !text.trim() && file.size <= 10000000
+                  ? await detectCode(file).catch(() => undefined)
+                  : undefined;
+              if (code) {
+                setText(code + " ");
+                fail(
+                  t(
+                    "זוהה ברקוד. הוסיפו משקל בגרמים לפני השליחה.",
+                    "Barcode detected. Add a weight in grams before sending.",
+                  ),
+                );
+                return;
+              }
               setImage(await jpeg(file));
             } catch {
               fail(
@@ -506,7 +557,11 @@ export function MealChat({
                 const scale = m.grams / 100;
                 add(d, {
                   ...m,
-                  source: slots[i]?.options.length ? "catalog" : "estimate",
+                  source: slots[i]?.personal
+                    ? "label"
+                    : slots[i]?.options.length
+                      ? "catalog"
+                      : "estimate",
                   lookup: slots[i]?.lookup || undefined,
                   id: token.current + "-" + i,
                   kcal: m.kcal * scale,
@@ -525,6 +580,9 @@ export function MealChat({
         >
           {items.map((m, i) => (
             <div key={i}>
+              {slots[i]?.personal && (
+                <small>{t("תווית אישית", "Personal label")} · </small>
+              )}
               {slots[i]?.usual && (
                 <small>{t("הבחירה הקבועה שלך", "Your usual choice")}</small>
               )}

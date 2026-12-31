@@ -59,8 +59,20 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.fill("input[name=grams]", "200");
   await page.getByText("שמירה", { exact: true }).click();
   await expect(page.locator(".dial b")).toHaveText("1,610");
+  await page.locator(".activity").click();
+  await page.getByText("אומדן לפי סוג הפעילות").click();
+  await page.getByLabel("משקל בק״ג").fill("80");
+  await page.getByLabel("משך בדקות").fill("30");
+  await page.getByText(/החלפת הסכום היומי/).click();
+  await expect(page.locator("input[name=active]")).toHaveValue("112");
+  await page.keyboard.press("Escape");
   await page.locator(".pill").click();
   await page.selectOption("select[name=mode]", "0");
+  await page.getByText("חישוב לפי קלוריות תחזוקה").click();
+  await page.getByLabel("קלוריות תחזוקה יומיות ידועות").fill("2400");
+  await page.getByLabel("גירעון באחוזים").fill("10");
+  await page.getByText(/שימוש ביעד/).click();
+  await expect(page.locator("input[name=goal]")).toHaveValue("2160");
   await expect(page.getByLabel("חלוקת קלוריות", { exact: true })).toHaveValue(
     "-1",
   );
@@ -156,7 +168,10 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
     .locator(".history summary")
     .filter({ hasText: "ארוחת בדיקה" })
     .click();
-  await page.locator(".history details[open]").getByText(/הוספה לתאריך/).click();
+  await page
+    .locator(".history details[open]")
+    .getByText(/הוספה לתאריך/)
+    .click();
   await expect(page.locator(".recent")).toContainText("ארוחת בדיקה");
   await page.reload();
   await start();
@@ -169,6 +184,48 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await field.press("Enter");
   await expect(weights).toHaveCount(2);
   await expect(weights.last()).toHaveValue("75");
+  await page.keyboard.press("Escape");
+  await page.getByText("הזנה ידנית").click();
+  await page.fill("input[name=name]", "יוגורט ביתי");
+  await page.fill("input[name=grams]", "100");
+  await page.fill("input[name=kcal]", "90");
+  await page.fill("input[name=p]", "10");
+  await page.fill("input[name=c]", "8");
+  await page.fill("input[name=f]", "2");
+  await page.getByText("שמירה כמוצר אישי וברקוד").click();
+  await page.fill("input[name=alias]", "היוגורט שלי");
+  await page.fill("input[name=barcode]", "4006381333931");
+  await page.getByText("שמירה", { exact: true }).click();
+  await page.reload();
+  await start();
+  for (const key of ["היוגורט שלי", "4006381333931"]) {
+    await field.fill(key + " 125 גרם");
+    await field.press("Enter");
+    await expect(page.getByText(/אישור ושמירה/)).toContainText("113 kcal");
+    await expect(page.locator(".chat form")).toContainText("תווית אישית");
+    await page.keyboard.press("Escape");
+  }
+  await field.fill("1234567890123 100 גרם");
+  await field.press("Enter");
+  await expect(page.locator(".chat [role=alert]")).toContainText(
+    "הברקוד לא נמצא",
+  );
+  await page.keyboard.press("Escape");
+  await field.fill("");
+  await page.evaluate(() =>
+    Object.defineProperty(window, "BarcodeDetector", {
+      configurable: true,
+      value: class {
+        async detect() {
+          return [{ rawValue: "4006381333931" }];
+        }
+      },
+    }),
+  );
+  const scan = page.waitForEvent("filechooser");
+  await page.getByLabel("צילום או בחירת תמונה").click();
+  await (await scan).setFiles("preview-home.png");
+  await expect(field).toHaveValue("4006381333931 ");
   expect(await page.evaluate(() => sessionStorage.lastPrompt)).not.toContain(
     "עוף",
   );

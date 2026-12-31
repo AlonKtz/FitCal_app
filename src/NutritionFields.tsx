@@ -1,3 +1,4 @@
+import { Budget } from "./Calculators.tsx";
 import { useState, useEffect } from "react";
 import {
   splits,
@@ -102,6 +103,7 @@ export function Goals({
           onChange={(e) => setGoal(e.target.value)}
         />
       </label>
+      <Budget key={mode} mode={mode} t={t} apply={setGoal} />
       <label>
         {t("חלוקת קלוריות", "Calorie split")}
         <select

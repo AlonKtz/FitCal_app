@@ -230,6 +230,19 @@ export function MealEditor({
                     </label>
                   ))}
                 </div>
+                {d.source === "label" && d.lookup && (
+                  <label className="remember">
+                    <input
+                      type="checkbox"
+                      checked={d.remember}
+                      onChange={(e) =>
+                        update(i, { ...d, remember: e.target.checked })
+                      }
+                    />
+                    {t("שמירת התיקון גם לחיפוש", "Remember correction for")} “
+                    {d.lookup}”
+                  </label>
+                )}
                 {items.length > 1 && (
                   <button
                     type="button"
