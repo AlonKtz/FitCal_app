@@ -24,9 +24,9 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await page.screenshot({ path: "preview-home.png" });
   await field.fill("125 גרם קוטג תנובה 5%");
   await field.press("Enter");
-  await expect(page.locator(".matches button")).toHaveCount(2);
-  await page.locator(".matches button").first().click();
   await expect(page.getByText(/אישור ושמירה/)).toContainText("119 kcal");
+  await page.getByText("החלפת מוצר").click();
+  await expect(page.locator(".matches button")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await field.fill("קוטג תנובה 9% 120g");
   await field.press("Enter");
@@ -45,6 +45,7 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await page.getByLabel("שליחה לניתוח").click();
   await expect(page.getByText(/אישור ושמירה/)).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.getByLabel("הסרת תמונה").click();
   await page.getByText("הזנה ידנית").click();
   await expect(page.locator("input[name=grams]")).toBeVisible();
   await page.fill("input[name=name]", "קוטג תנובה 5%");
@@ -55,8 +56,10 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await expect(page.locator(".dial b")).toHaveText("1,610");
   await page.locator(".pill").click();
   await page.selectOption("select[name=mode]", "0");
-  await expect(page.getByLabel("חלוקת קלוריות",{exact:true})).toHaveValue("-1");
-  await page.getByLabel("חלוקת קלוריות",{exact:true}).selectOption("0");
+  await expect(page.getByLabel("חלוקת קלוריות", { exact: true })).toHaveValue(
+    "-1",
+  );
+  await page.getByLabel("חלוקת קלוריות", { exact: true }).selectOption("0");
   await page.fill("input[name=goal]", "1800");
   await expect(page.locator("input[name=p]")).toHaveValue("112.5");
   await expect(page.locator("input[name=c]")).toHaveValue("202.5");
@@ -64,6 +67,16 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await page.fill("input[name=p]", "120");
   await page.fill("input[name=goal]", "2000");
   await expect(page.locator("input[name=p]")).toHaveValue("120");
+  await page.keyboard.press("Escape");
+  await field.fill("יוגורט PRO 200 גרם");
+  await field.press("Enter");
+  await expect(page.locator(".matches button")).toHaveCount(2);
+  await page.locator(".matches button").filter({ hasText: "עם פרי" }).click();
+  await page.getByText(/אישור ושמירה/).click();
+  await expect(field).toHaveValue("");
+  await field.fill("יוגורט פרו 150 גרם");
+  await field.press("Enter");
+  await expect(page.getByText(/אישור ושמירה/)).toContainText("135 kcal");
 } finally {
   await browser.close();
   server.httpServer.close();

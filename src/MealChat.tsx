@@ -2,7 +2,12 @@ import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import { Camera, Send, X } from "lucide-react";
 import { type Meal, add, type Day } from "./store.ts";
-import { loadCatalog, search, weighedProduct, type Food } from "./nutrition.ts";
+import {
+  loadCatalog,
+  matchFood,
+  weighedProduct,
+  type Food,
+} from "./nutrition.ts";
 type Item = Omit<Meal, "id">;
 async function jpeg(file: File) {
   if (file.size > 10000000 || !file.type.startsWith("image/")) throw Error();
@@ -49,6 +54,8 @@ export function MealChat({
   const upload = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const [matches, setMatches] = useState<Food[]>([]),
+    [alternatives, setAlternatives] = useState<Food[]>([]),
+    [rememberPro, setRememberPro] = useState(false),
     [limit, setLimit] = useState(6),
     [source, setSource] = useState(""),
     [lookupFailed, setLookupFailed] = useState(false);
@@ -63,6 +70,8 @@ export function MealChat({
     if (!active) {
       generation.current++;
       setMatches([]);
+      setAlternatives([]);
+      setRememberPro(false);
       setLimit(6);
       setSource("");
       setLookupFailed(false);
@@ -116,9 +125,15 @@ export function MealChat({
           return;
         }
         if (request !== generation.current) return;
-        const found = search(rows, weighed.query);
-        if (found.length === 1) {
-          selectFood(found[0], weighed.weight);
+        const {
+          options: found,
+          preferred,
+          remember,
+        } = matchFood(rows, weighed.query, localStorage.getItem("fitcal.pro"));
+        setAlternatives(found);
+        setRememberPro(!!remember);
+        if (preferred || found.length === 1) {
+          selectFood(preferred ?? found[0], weighed.weight);
           return;
         }
         if (found.length) {
@@ -354,6 +369,27 @@ export function MealChat({
       <p aria-live="polite" dir="auto">
         {reply}
       </p>
+      {rememberPro && (
+        <small>
+          {t(
+            "הבחירה שתישמר תהיה ברירת המחדל ליוגורט PRO במכשיר הזה",
+            "Your saved choice becomes the default PRO yogurt on this device",
+          )}
+        </small>
+      )}
+      {items.length > 0 && alternatives.length > 1 && (
+        <button
+          type="button"
+          disabled={busy}
+          className="manual"
+          onClick={() => {
+            setMatches(alternatives);
+            setItems([]);
+          }}
+        >
+          {t("החלפת מוצר", "Change product")}
+        </button>
+      )}
       {items.length > 0 && (
         <form
           onSubmit={async (e) => {
@@ -372,6 +408,8 @@ export function MealChat({
               }),
             );
             if (saved) {
+              if (rememberPro)
+                localStorage.setItem("fitcal.pro", items[0].name);
               setText("");
               setImage("");
             }

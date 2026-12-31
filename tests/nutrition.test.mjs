@@ -15,3 +15,20 @@ test("extract grams without removing product percentages", () => {
   assert.equal(weighedProduct("חלב 3%"), undefined);
   assert.equal(weighedProduct("100 גרם אורז ו200 גרם עוף"), undefined);
 });
+import { matchFood } from "../src/nutrition.ts";
+import { readFileSync } from "node:fs";
+const foods = JSON.parse(readFileSync("public/foods-il.json", "utf8"));
+test("plain products skip picker while explicit details win", () => {
+  assert.match(matchFood(foods, "חזה עוף").preferred[0], /צלוי, נאכל ללא עור/);
+  assert.match(matchFood(foods, "חזה עוף נא").preferred[0], /לא מבושל/);
+  assert.equal(matchFood(foods, "קוטג׳").preferred[1], 95);
+  assert.equal(matchFood(foods, "קוטג׳ 9%").preferred[1], 126);
+});
+test("PRO yogurt distinguishes fruit, remembers choice and respects percentages", () => {
+  const first = matchFood(foods, "יוגורט PRO");
+  assert.equal(first.options.length, 2);
+  assert.equal(first.preferred, undefined);
+  const fruit = matchFood(foods, "יוגורט פרו עם פרי").options[0];
+  assert.equal(matchFood(foods, "יוגורט פרו", fruit[0]).preferred, fruit);
+  assert.equal(matchFood(foods, "יוגורט פרו 2.9%", fruit[0]).options[0][1], 74);
+});

@@ -66,3 +66,98 @@ export function weighedProduct(text: string) {
   if (query.length < 2) return;
   return { weight, query };
 }
+
+// Resolve common defaults only when the user did not specify a conflicting variant.
+export function matchFood(
+  rows: Food[],
+  query: string,
+  usualPro?: string | null,
+) {
+  const q = normalize(query).replace(/\s+/g, " ");
+  const words = q.split(" ");
+  if (
+    words.includes("קוטג") &&
+    words.every((w) =>
+      /^(קוטג|גבינת|שומן|תנובה|שטראוס|טרה|סקי|עם|זיתים|רגיל|רגילה|\d+(\.\d+)?)$/.test(
+        w,
+      ),
+    )
+  ) {
+    const options = search(rows, q.replace(/רגילה?/g, "")).filter((r) =>
+      r[0].startsWith("גבינת קוטג"),
+    );
+    const preferred =
+      options.find(
+        (r) =>
+          !r[0].includes("זיתים") &&
+          r[0].includes(" 5%") &&
+          r[0].includes("תנובה"),
+      ) ??
+      options.find((r) => !r[0].includes("זיתים") && r[0].includes("תנובה")) ??
+      options.find((r) => !r[0].includes("זיתים"));
+    return { options, preferred };
+  }
+  if (
+    /^חזה עוף( (נא|חי|לפני בישול|לא מבושל|מבושל|צלוי|בגריל|ללא עור|עם עור|אחרי בישול))*$/.test(
+      q,
+    )
+  ) {
+    const raw = / נא$| נא | חי|לפני בישול|לא מבושל/.test(q);
+    const prep = raw
+      ? "לא מבושל"
+      : q.includes("מבושל")
+        ? "מבושל,"
+        : q.includes("בגריל") && q.includes("עם עור")
+          ? "בגריל,"
+          : "צלוי,";
+    const options = rows.filter(
+      (r) => r[0].startsWith("בשר עוף, חזה,") && /ללא עצם|לא מבושל/.test(r[0]),
+    );
+    const preferred = options.find(
+      (r) =>
+        r[0].includes(prep) &&
+        r[0].includes(q.includes("עם עור") ? "עם עור" : "ללא עור"),
+    );
+    return { options, preferred };
+  }
+  if (
+    (words.includes("יוגורט") ||
+      words.includes("דנונה") ||
+      words.includes("yogurt")) &&
+    words.some((w) => ["פרו", "pro", "חלבון"].includes(w))
+  ) {
+    const generic = !/\d|פרי|פירות|טבעי|רגיל|לבן|fruit|plain/.test(q);
+    const terms = words
+      .filter(
+        (w) =>
+          ![
+            "יוגורט",
+            "yogurt",
+            "פרו",
+            "pro",
+            "חלבון",
+            "רגיל",
+            "טבעי",
+            "לבן",
+            "plain",
+            "עם",
+            "בטעם",
+          ].includes(w),
+      )
+      .map((w) => (["פירות", "fruit"].includes(w) ? "פרי" : w));
+    const options = search(
+      rows,
+      ["יוגורט", "חלבון", ...terms].join(" "),
+    ).filter(
+      (r) =>
+        r[0].includes(" פרו,") &&
+        (!/טבעי|רגיל|לבן|plain/.test(q) || !r[0].includes("עם פרי")),
+    );
+    return {
+      options,
+      preferred: generic ? options.find((r) => r[0] === usualPro) : undefined,
+      remember: generic && options.length > 1,
+    };
+  }
+  return { options: search(rows, q), preferred: undefined };
+}
