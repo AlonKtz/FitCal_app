@@ -18,9 +18,10 @@ const response = await fetch(url + "/auth/v1/settings", {
   signal: AbortSignal.timeout(12000),
 });
 assert.equal(response.status, 200);
-assert.equal(
-  (await response.json()).external.google,
-  true,
-  "Google OAuth disabled",
-);
+const settings = await response.json();
+assert.equal(settings.disable_signup, false, "Signups disabled");
+const member = await client.rpc("fitcal_member");
+assert.ok([401, 403].includes(member.status));
+console.log("Signup enabled. Anonymous membership denied.");
+assert.equal(settings.external.google, true, "Google OAuth disabled");
 console.log("Google OAuth enabled");

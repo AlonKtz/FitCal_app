@@ -52,3 +52,25 @@ test("multiple weights preserve order, percentages and mixed placement", () => {
   }
   assert.deepEqual(weighedMeal("100g 200g אורז"), []);
 });
+import { groupMeals, mealTitle } from "../src/meals.ts";
+test("chat ingredients grouped by submission, manual entry stays separate", () => {
+  const uuid = crypto.randomUUID();
+  const m = { grams: 100, kcal: 100.2, p: 2, c: 1, f: 0 };
+  const rows = [
+    { ...m, id: uuid + "-1", name: "אורז לבן, מבושל" },
+    { ...m, id: uuid + "-0", name: "בשר עוף, חזה, ללא עצם" },
+    { ...m, id: crypto.randomUUID(), name: "אחר" },
+  ];
+  const groups = groupMeals(rows);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].kcal, 200.4);
+  assert.equal(groups[0].p, 4);
+  assert.equal(mealTitle(groups[0].items, false), "חזה עוף ואורז");
+});
+test("rice prep and direct names take priority", () => {
+  assert.equal(matchFood(foods, "אורז מבושל").preferred[1], 130);
+  assert.equal(matchFood(foods, "אורז לפני בישול").preferred[1], 365);
+  assert.ok(
+    matchFood(foods, "אורז").options.every((r) => r[0].startsWith("אורז")),
+  );
+});

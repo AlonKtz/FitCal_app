@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
-import { Camera, Send, X } from "lucide-react";
+import { Plus, Camera, Send, X } from "lucide-react";
 import { type Meal, add, type Day } from "./store.ts";
 import {
   loadCatalog,
@@ -298,6 +298,7 @@ export function MealChat({
 
   const input = (home: boolean) => (
     <input
+      autoFocus={home && expanded}
       className="draft"
       type="text"
       enterKeyHint="send"
@@ -348,20 +349,30 @@ export function MealChat({
       <X size={16} />
     </button>
   );
+  const [expanded, expand] = useState(false);
   const home = (
     <>
       {preview}
       <div className="entry composer">
-        <button
-          type="button"
-          className="send"
-          disabled={pending || busy || (!text.trim() && !image)}
-          aria-label={t("שליחה לניתוח", "Send for analysis")}
-          onClick={send}
-        >
-          <Send size={22} />
-        </button>
-        {input(true)}
+        {!expanded && !image && !text ? (
+          <button className="add-meal" onClick={() => expand(true)}>
+            <Plus />
+            {t("הוסף ארוחה", "Add meal")}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="send"
+              disabled={pending || busy || (!text.trim() && !image)}
+              aria-label={t("שליחה לניתוח", "Send for analysis")}
+              onClick={send}
+            >
+              <Send size={22} />
+            </button>
+            {input(true)}
+          </>
+        )}
         <button
           type="button"
           disabled={pending || busy}
@@ -382,6 +393,7 @@ export function MealChat({
             if (!file) return;
             wait(true);
             fail("");
+            expand(true);
             setImage("");
             try {
               setImage(await jpeg(file));
@@ -397,7 +409,7 @@ export function MealChat({
       </div>
       {pending && <span role="status">{t("מעבד…", "Processing…")}</span>}
       {error && <span role="alert">{error}</span>}
-      {manual}
+      {(expanded || image || text) && manual}
     </>
   );
   if (!active) return createPortal(home, host);
@@ -501,6 +513,7 @@ export function MealChat({
               });
             });
             if (saved) {
+              expand(false);
               setText("");
               setImage("");
             }
@@ -538,6 +551,24 @@ export function MealChat({
                   }
                 />
               </label>
+              <small className="breakdown">
+                {["p", "c", "f"].map((key, j) => (
+                  <span key={key}>
+                    {t(
+                      ["חלבון", "פחמימות", "שומן"][j],
+                      ["Protein", "Carbs", "Fat"][j],
+                    )}{" "}
+                    <bdi>
+                      {Number(
+                        ((m[key as "p" | "c" | "f"] * m.grams) / 100).toFixed(
+                          1,
+                        ),
+                      )}{" "}
+                      g
+                    </bdi>
+                  </span>
+                ))}
+              </small>
               {slots[i]?.options.length > 1 && (
                 <button
                   type="button"

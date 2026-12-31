@@ -22,6 +22,8 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   );
   await page.goto("http://127.0.0.1:4177/FitCal_app/?cloud");
   const field = page.locator("footer .draft");
+  const start = () => page.locator(".add-meal").click();
+  await start();
   await expect(field).toBeInViewport();
   await page.screenshot({ path: "preview-home.png" });
   await field.fill("125 גרם קוטג תנובה 5%");
@@ -39,7 +41,7 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await field.press("Enter");
   await page.getByText("אישור ושליחה").click();
   await page.getByText(/אישור ושמירה/).click();
-  await expect(field).toHaveValue("");
+  await start();
   await expect(page.locator(".dial b")).toHaveText("1,800");
   const chooser = page.waitForEvent("filechooser");
   await page.getByLabel("צילום או בחירת תמונה").click();
@@ -75,8 +77,9 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await expect(page.locator(".matches button")).toHaveCount(2);
   await page.locator(".matches button").filter({ hasText: "עם פרי" }).click();
   await page.getByText(/אישור ושמירה/).click();
-  await expect(field).toHaveValue("");
+  await start();
   await page.reload();
+  await start();
   await field.fill("קוטג׳ 5% תנובה 100 גרם");
   await field.press("Enter");
   await expect(page.getByText("הבחירה הקבועה שלך")).toBeVisible();
@@ -94,7 +97,7 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.getByText("החלפת מוצר").click();
   await page.locator(".matches button").filter({ hasText: "9%" }).click();
   await page.getByText(/אישור ושמירה/).click();
-  await expect(field).toHaveValue("");
+  await start();
   await cottage("קוטג׳ 5% 100 גרם", 95);
   await page.keyboard.press("Escape");
   await cottage("200 גרם קוטג", 252);
@@ -122,8 +125,15 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
     .click();
   await expect(weights.first()).toHaveValue("215");
   await page.getByText(/אישור ושמירה/).click();
-  await expect(field).toHaveValue("");
+  await expect(page.locator(".recent")).toContainText("חזה עוף ואורז");
+  await page.locator(".recent button").click();
+  await expect(page.locator("article").first().locator(".row")).toHaveCount(3);
+  await expect(
+    page.locator("article").first().locator(".breakdown"),
+  ).toHaveCount(4);
+  await page.keyboard.press("Escape");
   await page.reload();
+  await start();
   await field.fill(meal);
   await field.press("Enter");
   await expect(weights).toHaveCount(3);

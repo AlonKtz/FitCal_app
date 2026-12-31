@@ -2,7 +2,7 @@
 
 Mobile-first nutrition and activity tracking in Hebrew and English.
 
-Local dashboard, daily goals, manual nutrition by weight, activity totals and JSON backup. Local data stays in this browser. Optional Supabase journal via Settings or `?cloud` uses Google OAuth in testing mode with one approved owner. Open http://localhost:5173/FitCal_app/?cloud and refresh to load changes from another device. No automatic import, AI or billing.
+The deployed journal uses Google sign-in with verified Gmail accounts and Supabase row-level security. Meals and food preferences sync per account. Enable VITE_GEMINI_ENABLED=true at build time for the chat and photo interface. The Israeli catalog resolves weighed products before any model call. See [release checks](prd/release-checks.md).
 
 ## Run locally
 

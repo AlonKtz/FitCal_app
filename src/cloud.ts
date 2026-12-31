@@ -18,19 +18,19 @@ export const client = createClient(
   },
 );
 export async function owner() {
-  const result = await client
-    .from("fitcal_owner")
-    .select("user_id")
-    .maybeSingle()
-    .throwOnError();
-  if (result.data && typeof localStorage !== "undefined") {
+  const result = await client.rpc("fitcal_member").throwOnError();
+  if (typeof result.data === "string" && typeof localStorage !== "undefined") {
     try {
       const product = localStorage.getItem("fitcal.pro");
-      if (product) {
+      if (
+        product &&
+        (await client.from("fitcal_owner").select("user_id").maybeSingle()).data
+          ?.user_id === result.data
+      ) {
         await client
           .from("fitcal_food_preferences")
           .upsert(
-            { user_id: result.data.user_id, lookup: "יוגורט פרו", product },
+            { user_id: result.data, lookup: "יוגורט פרו", product },
             { ignoreDuplicates: true },
           )
           .throwOnError();
@@ -40,7 +40,7 @@ export async function owner() {
       /* Retry the legacy import on next sign-in. */
     }
   }
-  return !!result.data;
+  return typeof result.data === "string" && !!result.data;
 }
 export async function preferences(keys: string[]) {
   const { data } = await client

@@ -19,16 +19,29 @@ const normalize = (s: string) =>
 export function search(rows: Food[], query: string) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
+  const rank = (row: Food) => {
+    const name = normalize(row[0]).replace(/\s+/g, " ");
+    if (name === terms.join(" ")) return 0;
+    if (name.split(" ")[0] === terms[0]) return 1;
+    if (terms.every((w) => name.split(" ").includes(w))) return 2;
+    return 3;
+  };
   return rows
     .filter((row) => {
       const name = normalize(row[0] + " " + row[5]);
+      if (
+        terms.includes("מבושל") &&
+        !terms.includes("לא") &&
+        name.includes("לא מבושל")
+      )
+        return false;
       return terms.every((word) =>
         /^\d+(\.\d+)?$/.test(word)
           ? name.split(/\s+/).includes(word)
           : name.includes(word),
       );
     })
-    .sort((a, b) => a[0].length - b[0].length);
+    .sort((a, b) => rank(a) - rank(b) || a[0].length - b[0].length);
 }
 let catalog: Promise<Food[]> | undefined;
 export function loadCatalog() {
@@ -107,6 +120,32 @@ export function matchFood(rows: Food[], query: string, saved?: string | null) {
 }
 function candidates(rows: Food[], query: string) {
   const q = normalize(query).replace(/\s+/g, " ");
+  if (
+    /^אורז( (לבן|מלא|נא|יבש|חי|לא מבושל|לפני בישול|אחרי בישול|מבושל))*$/.test(q)
+  ) {
+    const raw = /נא|יבש|חי|לא מבושל|לפני בישול/.test(q);
+    const cooked = !raw && /מבושל|אחרי בישול/.test(q);
+    const options = rows.filter(
+      ([n]) =>
+        /^אורז[ ,]/.test(n) &&
+        (!q.includes("מלא") || n.includes("מלא")) &&
+        (!q.includes("לבן") || n.includes("לבן")) &&
+        (!raw || n.includes("לא מבושל")) &&
+        (!cooked || (n.includes("מבושל") && !n.includes("לא מבושל"))),
+    );
+    return {
+      options,
+      preferred:
+        q === "אורז"
+          ? undefined
+          : options.find(
+              ([n]) =>
+                n.includes(q.includes("מלא") ? "מלא" : "לבן") &&
+                !n.includes("מהירה") &&
+                (raw || (n.includes("מבושל") && !n.includes("לא מבושל"))),
+            ),
+    };
+  }
   const words = q.split(" ");
   if (
     words.includes("קוטג") &&
@@ -149,6 +188,7 @@ function candidates(rows: Food[], query: string) {
     const preferred = options.find(
       (r) =>
         r[0].includes(prep) &&
+        (raw || !r[0].includes("לא מבושל")) &&
         r[0].includes(q.includes("עם עור") ? "עם עור" : "ללא עור"),
     );
     return { options, preferred };

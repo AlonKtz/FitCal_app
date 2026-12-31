@@ -394,3 +394,354 @@ summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Obsidian surfaces */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 75% 16%, #bafb4215, transparent 37%),
+    radial-gradient(ellipse at 18% 73%, #86bcff14, transparent 42%),
+    linear-gradient(136deg, #0c0e11, #060709);
+}
+main {
+  position: relative;
+  background: transparent;
+}
+.dashboard {
+  padding-top: max(env(safe-area-inset-top), 8px);
+  padding-bottom: 8px;
+}
+.dashboard > header {
+  gap: 12px;
+  border: 0;
+}
+.dashboard > header strong {
+  margin-right: auto;
+}
+.hamburger,
+.pill,
+.entry,
+dialog,
+.journal article,
+.platform,
+.activity {
+  background: linear-gradient(135deg, #ffffff0f, #ffffff03), #15181ba6;
+  border: 1px solid #ffffff20;
+  box-shadow:
+    inset 0 1px #ffffff0b,
+    0 8px 28px #0002;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.hamburger {
+  border-radius: 50%;
+}
+.date {
+  font-size: 1rem;
+  color: #e0e3dc;
+}
+.dial {
+  margin-block: auto;
+}
+.dial svg {
+  filter: drop-shadow(0 0 12px #baff0026);
+}
+.macros {
+  border: 0;
+  padding-block: 18px;
+}
+.macros div {
+  min-height: 39px;
+  font-variant-numeric: tabular-nums;
+}
+.activity {
+  border-radius: 23px;
+  padding-block: 17px;
+}
+.recent {
+  width: 100%;
+  margin-block: 14px;
+  text-align: center;
+}
+.recent button {
+  width: 100%;
+  text-align: start;
+  justify-content: start;
+}
+.recent bdi,
+.journal h3 bdi {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  color: var(--green);
+}
+.recent svg {
+  flex: none;
+}
+footer {
+  background: transparent;
+  position: static;
+}
+.add-meal {
+  flex: 1;
+  justify-content: start;
+  font-weight: 800;
+}
+.add-meal svg {
+  color: #111;
+  background: var(--green);
+  padding: 7px;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.entry.composer {
+  border-radius: 36px;
+  padding: 7px;
+}
+.credit {
+  padding-top: 10px;
+}
+dialog {
+  background-color: #101214ed;
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #0304069e;
+  backdrop-filter: blur(5px);
+}
+dialog.menu {
+  margin: 0;
+  margin-inline-end: auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(86vw, 340px);
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top);
+}
+nav {
+  display: grid;
+  align-items: stretch;
+}
+nav button {
+  flex-direction: row;
+  justify-content: start;
+  gap: 15px;
+  padding: 16px;
+  font-size: 1rem;
+  border-radius: 16px;
+}
+nav button:hover,
+.platform [aria-pressed="true"] {
+  background: #ffffff10;
+  color: var(--green);
+}
+.platform {
+  display: flex;
+  border-radius: 16px;
+  padding: 4px;
+}
+.platform button {
+  border-radius: 12px;
+  flex: 1;
+}
+.install li {
+  padding: 8px;
+}
+.journal {
+  width: min(96vw, 700px);
+}
+.journal article {
+  border-radius: 20px;
+  padding: 16px;
+  margin-block: 14px;
+}
+.journal h3 {
+  display: flex;
+  margin: 0;
+  gap: 10px;
+  font-size: 1.1rem;
+}
+.journal .row {
+  font-size: 0.92rem;
+  padding-block: 12px;
+  border-bottom: 0;
+  border-top: var(--line);
+}
+.breakdown {
+  display: flex;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  color: #bfc5c6;
+  margin-block: 6px;
+  font-size: 0.8rem;
+}
+.breakdown bdi {
+  color: white;
+}
+.chat strong {
+  font: inherit;
+  color: var(--green);
+}
+.chat form > div {
+  border-top: var(--line);
+  padding-block: 12px;
+}
+.gate {
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.gate h1 {
+  font: italic 800 5rem "Barlow Condensed";
+  margin: 0;
+}
+.gate span {
+  color: var(--green);
+}
+.gate .credit {
+  margin-top: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: drift 17s ease-in-out infinite alternate;
+  }
+  progress::-webkit-progress-value {
+    animation: pulse 4.8s ease-in-out infinite;
+    transition: width 0.7s;
+  }
+  progress::-moz-progress-bar {
+    animation: pulse 4.8s ease-in-out infinite;
+  }
+  .dial path[stroke="var(--green)"] {
+    animation: pulse 4.8s ease-in-out infinite;
+  }
+  dialog[open] {
+    animation: appear 0.22s ease-out;
+  }
+  dialog.menu[open] {
+    animation: slide 0.22s ease-out;
+  }
+  .menu:dir(ltr) {
+    --slide: -100%;
+  }
+  button {
+    transition:
+      transform 0.16s,
+      opacity 0.16s;
+  }
+  button:active {
+    transform: scale(0.98);
+  }
+}
+@keyframes drift {
+  to {
+    transform: translate(-7%, 6%) scale(1.07);
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.8;
+  }
+}
+@keyframes appear {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(var(--slide, 100%));
+  }
+}
+@media (min-width: 760px) {
+  .dashboard {
+    max-width: 1140px;
+    display: grid;
+    align-content: center;
+    align-items: center;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 5vw;
+    grid-template-areas: "head head" "date date" "dial macros" "dial activity" "pair recent" "foot foot";
+  }
+  .dashboard > header {
+    grid-area: head;
+    border-bottom: var(--line);
+  }
+  .dashboard > .date {
+    grid-area: date;
+  }
+  .dashboard > .dial {
+    grid-area: dial;
+    width: min(100%, 52vh);
+  }
+  .dashboard > .pair:not(.activity) {
+    grid-area: pair;
+    border: 0;
+  }
+  .dashboard > .macros {
+    grid-area: macros;
+  }
+  .dashboard > .activity {
+    grid-area: activity;
+  }
+  .dashboard > .recent {
+    grid-area: recent;
+  }
+  .dashboard > footer {
+    grid-area: foot;
+    width: min(100%, 510px);
+    margin: 20px auto;
+  }
+  .dashboard > a {
+    grid-column: 1/-1;
+  }
+  .macros div {
+    min-height: 52px;
+  }
+  .chat {
+    font-size: 1.04rem;
+  }
+  dialog.chat {
+    width: min(90vw, 580px);
+  }
+}
+.latest {
+  display: block;
+  color: #aeb6b0;
+  font-size: 0.74rem;
+}
+.recent button > span {
+  text-align: start;
+  flex: 1;
+}
+@media (max-height: 850px) and (max-width: 759px) {
+  .macros {
+    padding-block: 10px;
+  }
+  .macros div {
+    min-height: 34px;
+  }
+  .recent {
+    margin-block: 7px;
+  }
+  .activity {
+    padding-block: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .pill {
+    font-size: 0.88rem;
+    padding-inline: 8px;
+  }
+  .dashboard > header {
+    gap: 5px;
+  }
+  .macros div {
+    grid-template-columns: 4.2rem minmax(24px, 1fr) auto;
+    font-size: 0.9rem;
+  }
+}

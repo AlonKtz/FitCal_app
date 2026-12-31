@@ -1,3 +1,4 @@
+import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
 import { MealChat } from "./MealChat.tsx";
 import React, { useState, useEffect, useRef } from "react";
@@ -8,6 +9,8 @@ import {
   ChevronRight,
   Flame,
   Footprints,
+  Menu,
+  Smartphone,
   House,
   BookOpen,
   Settings,
@@ -82,6 +85,7 @@ function App() {
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [count, more] = useState(10);
+  const [ios, setIos] = useState(true);
   const [composer, setComposer] = useState<HTMLDivElement | null>(null);
   const ai = cloudMode && import.meta.env.VITE_GEMINI_ENABLED === "true";
   const dialog = useRef<HTMLDialogElement>(null),
@@ -93,6 +97,8 @@ function App() {
   ).split("|");
   const macros = t("חלבון|פחמימות|שומן", "Protein|Carbs|Fat").split("|");
   const titles: Record<string, string> = {
+    menu: t("תפריט", "Menu"),
+    install: t("הוספה למסך הבית", "Add to Home Screen"),
     chat: t("זיהוי ארוחה", "Meal analysis"),
     meal: t("הוספת מזון", "Add food"),
     goal: t("מטרות יומיות", "Daily goals"),
@@ -107,6 +113,7 @@ function App() {
   }, [en]);
   useEffect(() => {
     if (panel) {
+      if (dialog.current) dialog.current.scrollTop = 0;
       token.current = crypto.randomUUID();
       dialog.current?.showModal();
     } else dialog.current?.close();
@@ -193,7 +200,17 @@ function App() {
     );
   const d = day,
     eaten = total(d, "kcal"),
-    left = d.goal ? Math.round(d.goal - eaten) : eaten;
+    left = d.goal ? d.goal - Math.round(eaten) : eaten;
+  const groups = groupMeals(d.meals);
+  const breakdown = (m: { p: number; c: number; f: number }) => (
+    <small className="breakdown">
+      {(["p", "c", "f"] as const).map((k, i) => (
+        <span key={k}>
+          {macros[i]} <bdi>{precision(m[k])} g</bdi>
+        </span>
+      ))}
+    </small>
+  );
   const field = (name: string, label: string, value?: number) => (
     <label key={name}>
       {label}
@@ -253,10 +270,11 @@ function App() {
     ["", t("בית", "Home"), House],
     ["journal", titles.journal, BookOpen],
     ["activity", titles.activity, Activity],
+    ["install", titles.install, Smartphone],
     ["settings", titles.settings, Settings],
   ] as const;
   return (
-    <main>
+    <main className="dashboard">
       <header dir="ltr">
         <strong>
           Fit<span>Cal</span>
@@ -264,6 +282,13 @@ function App() {
         <button className="pill" onClick={() => open("goal")}>
           {d.goal ? modes[d.mode] : t("הגדרת יעד", "Set goal")}{" "}
           <ChevronDown size={16} />
+        </button>
+        <button
+          aria-label={titles.menu}
+          className="hamburger"
+          onClick={() => open("menu")}
+        >
+          <Menu />
         </button>
       </header>
       {demo && (
@@ -325,7 +350,7 @@ function App() {
                 max={target || 1}
               />
               <span dir="ltr">
-                {fmt(v)} / {target || "–"} g
+                {precision(v)} / {target || "–"} g
               </span>
             </div>
           );
@@ -356,7 +381,11 @@ function App() {
         ) : (
           <button onClick={() => open("journal")}>
             <Utensils size={19} />
-            {d.meals[0].name} · {fmt(d.meals[0].kcal)} kcal
+            <span>
+              <small className="latest">{t("ארוחה אחרונה", "Last meal")}</small>
+              {mealTitle(groups[0].items, en)}
+            </span>
+            <bdi>{fmt(groups[0].kcal)} kcal</bdi>
           </button>
         )}
       </section>
@@ -366,24 +395,15 @@ function App() {
         ) : (
           <button className="entry" onClick={() => open("meal")}>
             <Plus />
-            {t("מה אכלת היום?", "What did you eat?")}
+            {t("הוסף ארוחה", "Add meal")}
             <Utensils size={19} />
           </button>
         )}
-        <nav>
-          {tabs.map(([key, label, Icon]) => (
-            <button
-              key={key}
-              onClick={() => (key ? open(key) : setDate(today()))}
-            >
-              <Icon size={21} />
-              {label}
-            </button>
-          ))}
-        </nav>
+
         <Credit en={en} />
       </footer>
       <dialog
+        className={panel}
         ref={dialog}
         onCancel={(e) => (busy ? e.preventDefault() : open(""))}
       >
@@ -409,7 +429,58 @@ function App() {
             save={save}
           />
         )}
-        {panel === "chat" ? null : panel === "settings" ? (
+        {panel === "menu" ? (
+          <nav>
+            {tabs.map(([key, label, Icon]) => (
+              <button key={key} onClick={() => open(key)}>
+                <Icon size={21} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        ) : panel === "install" ? (
+          <>
+            <div className="platform">
+              {["Apple", "Android"].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={ios === (i === 0)}
+                  onClick={() => setIos(i === 0)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ol>
+              {(ios
+                ? [
+                    t("פתחו את FitCal ב־Safari.", "Open FitCal in Safari."),
+                    t(
+                      "לחצו על שיתוף, דרך כפתור עוד אם צריך.",
+                      "Tap Share, under More if needed.",
+                    ),
+                    t(
+                      "בחרו הוספה למסך הבית, הפעילו פתיחה כיישום אינטרנט ולחצו הוספה.",
+                      "Choose Add to Home Screen, enable Open as Web App and tap Add.",
+                    ),
+                  ]
+                : [
+                    t("פתחו את FitCal ב־Chrome.", "Open FitCal in Chrome."),
+                    t(
+                      "פתחו את תפריט ⋮ ובחרו הוספה למסך הבית.",
+                      "Tap ⋮ and choose Add to Home screen.",
+                    ),
+                    t(
+                      "בחרו התקנה או יצירת קיצור דרך ואשרו.",
+                      "Choose Install or Create shortcut and confirm.",
+                    ),
+                  ]
+              ).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </>
+        ) : panel === "chat" ? null : panel === "settings" ? (
           <>
             <button className="primary" onClick={() => setEn(!en)}>
               {en ? "עברית" : "English"}
@@ -473,24 +544,42 @@ function App() {
         ) : panel === "journal" ? (
           <>
             {!d.meals.length && t("אין ארוחות ביום זה", "No meals this day")}
-            {d.meals.slice(0, count).map((m) => (
-              <div className="row" key={m.id}>
-                {m.name} {m.grams ? m.grams + "g" : ""} · {fmt(m.kcal)} kcal
-                <button
-                  disabled={busy}
-                  aria-label={t("מחיקה", "Delete") + " " + m.name}
-                  onClick={() =>
-                    confirm(t("למחוק את הרשומה?", "Delete entry?")) &&
-                    save((row) => {
-                      row.meals = row.meals.filter((v) => v.id !== m.id);
-                    }, false)
-                  }
-                >
-                  <Trash2 />
-                </button>
-              </div>
+            <p>
+              {date} · <bdi>{fmt(eaten)} kcal</bdi>
+            </p>
+            {groups.slice(0, count).map((group) => (
+              <article key={group.id}>
+                <h3>
+                  {mealTitle(group.items, en)} <bdi>{fmt(group.kcal)} kcal</bdi>
+                </h3>
+                {breakdown(group)}
+                {group.items.map((m) => (
+                  <div className="row" key={m.id}>
+                    <div>
+                      {m.name} ·{" "}
+                      <bdi>
+                        {m.grams ? m.grams + "g · " : ""}
+                        {precision(m.kcal)} kcal
+                      </bdi>
+                      {breakdown(m)}
+                    </div>
+                    <button
+                      disabled={busy}
+                      aria-label={t("מחיקה", "Delete") + " " + m.name}
+                      onClick={() =>
+                        confirm(t("למחוק את הרשומה?", "Delete entry?")) &&
+                        save((row) => {
+                          row.meals = row.meals.filter((v) => v.id !== m.id);
+                        }, false)
+                      }
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                ))}
+              </article>
             ))}
-            {count < d.meals.length && (
+            {count < groups.length && (
               <button onClick={() => more(count + 10)}>
                 {t("עוד", "More")}
               </button>
@@ -538,10 +627,7 @@ function App() {
   );
 }
 const cloudMode =
-  !demo &&
-  (new URLSearchParams(location.search).has("cloud") ||
-    (location.hostname === "alonktz.github.io" &&
-      location.search !== "?local"));
+  !demo && (location.hostname !== "127.0.0.1" || location.search === "?cloud");
 const cloudURL = location.origin + location.pathname + "?cloud";
 function Gate() {
   const [state, set] = useState("loading");
@@ -553,7 +639,18 @@ function Gate() {
     let live = true;
     import("./cloud.ts")
       .then(async ({ client, owner }) => {
-        client.auth.onAuthStateChange((event) => {
+        let account: string | undefined;
+        client.auth.onAuthStateChange((event, session) => {
+          if (
+            event === "SIGNED_IN" &&
+            account &&
+            session?.user.id !== account
+          ) {
+            set("loading");
+            sessionStorage.removeItem("mealConsent");
+            location.reload();
+            return;
+          }
           if (event === "SIGNED_OUT") {
             sessionStorage.removeItem("mealConsent");
             set("login");
@@ -561,6 +658,7 @@ function Gate() {
         });
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
+        account = data.session?.user?.id;
         const next = data.session
           ? (await owner())
             ? "ready"
@@ -575,8 +673,10 @@ function Gate() {
   }, []);
   if (state === "ready") return <App />;
   return (
-    <main>
-      <h1>FitCal</h1>
+    <main className="gate">
+      <h1>
+        Fit<span>Cal</span>
+      </h1>
       {state === "loading" ? (
         <p role="status">{t("בודק גישה…", "Checking access…")}</p>
       ) : (
@@ -616,7 +716,12 @@ function Gate() {
               </button>
             </>
           )}
-          <a href="?local">{t("יומן מקומי בלבד", "Local journal only")}</a>
+          <p>
+            {t(
+              "כניסה והרשמה באמצעות חשבון Gmail מאומת",
+              "Sign in or register with a verified Gmail account",
+            )}
+          </p>
         </>
       )}
       <Credit en={en} />

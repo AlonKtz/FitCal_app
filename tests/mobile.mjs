@@ -33,8 +33,23 @@ try {
     page.getByRole("button", { name: "כניסה עם Google" }),
   ).toBeVisible();
   await expect(page.locator(".dial")).toHaveCount(0);
-  await page.getByRole("link").click();
+  await expect(page.locator("a[href*=local]")).toHaveCount(0);
+  await page.goto(url);
   await expect(page.locator(".dial b")).toHaveText("200");
+  for (const width of [360, 820, 1366]) {
+    await page.setViewportSize({ width, height: 880 });
+    await expect(page.locator(".dial")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: "preview-" + width + ".png" });
+  }
+  await page.locator(".hamburger").click();
+  await page.getByText("הוספה למסך הבית", { exact: true }).click();
+  await page.getByText("Android", { exact: true }).click();
+  await expect(page.locator("ol")).toContainText("Chrome");
+  await page.keyboard.press("Escape");
+  await page.locator(".hamburger").click();
   await page.locator("nav button").last().click();
   await page.getByText("English", { exact: true }).click();
   await page.keyboard.press("Escape");
