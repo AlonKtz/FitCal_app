@@ -36,6 +36,23 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await page.keyboard.press("Escape");
   await page.getByText("הזנה ידנית").click();
   await expect(page.locator("input[name=grams]")).toBeVisible();
+  await page.fill("input[name=name]", "קוטג תנובה 5%");
+  await page.locator(".matches button").first().click();
+  await expect(page.locator("input[name=kcal]")).toHaveValue("95");
+  await page.fill("input[name=grams]", "200");
+  await page.getByText("שמירה", { exact: true }).click();
+  await expect(page.locator(".dial b")).toHaveText("1,610");
+  await page.locator(".pill").click();
+  await page.selectOption("select[name=mode]", "0");
+  await expect(page.getByLabel("חלוקת קלוריות",{exact:true})).toHaveValue("-1");
+  await page.getByLabel("חלוקת קלוריות",{exact:true}).selectOption("0");
+  await page.fill("input[name=goal]", "1800");
+  await expect(page.locator("input[name=p]")).toHaveValue("112.5");
+  await expect(page.locator("input[name=c]")).toHaveValue("202.5");
+  await expect(page.locator("input[name=f]")).toHaveValue("60");
+  await page.fill("input[name=p]", "120");
+  await page.fill("input[name=goal]", "2000");
+  await expect(page.locator("input[name=p]")).toHaveValue("120");
 } finally {
   await browser.close();
   server.httpServer.close();

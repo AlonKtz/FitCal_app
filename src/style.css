@@ -348,3 +348,49 @@ footer:has(.composer) nav button {
     position: sticky;
   }
 }
+.macro-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.macro-fields input {
+  padding: 6px;
+}
+.macro-fields small,
+.matches bdi {
+  color: var(--green);
+}
+.macro-fields small {
+  display: block;
+}
+details,
+.source {
+  display: block;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  padding-block: 10px;
+}
+.matches {
+  max-height: 185px;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+.matches button {
+  width: 100%;
+  text-align: start;
+  justify-content: space-between;
+  border-bottom: var(--line);
+}
+.matches bdi {
+  white-space: nowrap;
+}
+@media (max-width: 370px) {
+  .macro-fields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -14,3 +14,7 @@ Run `npm test`, `npm run build` and `node tests/mobile.mjs` (requires Edge). Run
 
 [Product requirements and designs](prd/README.md) · [Operations](prd/operations.md)
 
+
+## Israeli nutrition search
+
+The search index uses the [Israeli Ministry of Health national nutrition database](https://data.gov.il/datasets/ministry-health/nutrition-database), resource c3cb0630-0650-46c1-a068-82d575c094b2. Run node scripts/foods.mjs to refresh. Only rows with complete calorie, protein, carbohydrate and fat data per 100 g are shown. Gemini estimates are separate from verified catalog lookup.

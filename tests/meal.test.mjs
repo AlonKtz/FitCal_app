@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 import { handle, parseMeal } from "../supabase/functions/meal/handler.mjs";
 const env = { get: (k) => k };
 const body = { text: "אורז", id: crypto.randomUUID() };
+test("Gemini may select only a defined split", async () => {
+  for (const index of [1, 9]) {
+    const result = await handle(
+      request({ ...body, task: "split", mode: 0 }),
+      env,
+      async (url) =>
+        url.endsWith("reserve_fitcal_call")
+          ? Response.json(true)
+          : Response.json({
+              candidates: [
+                { content: { parts: [{ text: JSON.stringify({ index }) }] } },
+              ],
+            }),
+    );
+    assert.equal(result.status, index === 1 ? 200 : 502);
+  }
+});
 const request = (
   value = body,
   origin = "https://alonktz.github.io",

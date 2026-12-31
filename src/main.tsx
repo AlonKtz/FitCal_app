@@ -1,3 +1,4 @@
+import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
 import { MealChat } from "./MealChat.tsx";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -494,15 +495,7 @@ function App() {
           <form key={panel} onSubmit={submit}>
             {panel === "meal" && (
               <>
-                <label>
-                  {t("שם המזון", "Food")}
-                  <input
-                    required
-                    name="name"
-                    maxLength={100}
-                    pattern=".*\S.*"
-                  />
-                </label>
+                <IsraeliFoods t={t} />
                 {field("grams", t("משקל בגרמים", "Grams"))}
                 <label>
                   {t("ערכים תזונתיים", "Nutrition")}
@@ -516,26 +509,9 @@ function App() {
                 {field("kcal", t("קלוריות", "Calories"))}
               </>
             )}
-            {panel === "goal" && (
-              <>
-                <label>
-                  {t("מטרה", "Mode")}
-                  <select name="mode" defaultValue={d.mode}>
-                    {modes.map((m, i) => (
-                      <option key={m} value={i}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {field(
-                  "goal",
-                  t("יעד קלוריות", "Calorie goal"),
-                  d.goal || undefined,
-                )}
-              </>
-            )}
-            {panel === "activity" ? (
+            {panel === "goal" ? (
+              <Goals day={d} t={t} ai={ai} names={macros} modes={modes} />
+            ) : panel === "activity" ? (
               <>
                 {field("steps", t("סך צעדים", "Total steps"), d.steps)}
                 {field(
@@ -545,13 +521,7 @@ function App() {
                 )}
               </>
             ) : (
-              ["p", "c", "f"].map((k, i) =>
-                field(
-                  k,
-                  macros[i] + " (g)",
-                  panel === "goal" ? d.targets[i] : 0,
-                ),
-              )
+              ["p", "c", "f"].map((k, i) => field(k, macros[i] + " (g)", 0))
             )}
             <button disabled={busy} className="primary">
               {busy ? "…" : t("שמירה", "Save")}

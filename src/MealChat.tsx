@@ -131,7 +131,7 @@ export function MealChat({
       disabled={busy || pending}
       onClick={() => open("meal")}
     >
-      {t("הזנה ידנית", "Manual entry")}
+      {t("חיפוש בישראל · הזנה ידנית", "Israel search · Manual entry")}
     </button>
   );
   const preview = image && (
