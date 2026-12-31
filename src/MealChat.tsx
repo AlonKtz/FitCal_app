@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import { Camera, Send, X } from "lucide-react";
 import { type Meal, add, type Day } from "./store.ts";
+import { loadCatalog, search, weighedProduct, type Food } from "./nutrition.ts";
 type Item = Omit<Meal, "id">;
 async function jpeg(file: File) {
   if (file.size > 10000000 || !file.type.startsWith("image/")) throw Error();
@@ -47,9 +48,24 @@ export function MealChat({
     lock = useRef(false);
   const upload = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
+  const [matches, setMatches] = useState<Food[]>([]),
+    [limit, setLimit] = useState(6),
+    [source, setSource] = useState(""),
+    [lookupFailed, setLookupFailed] = useState(false);
+  function selectFood([name, kcal, p, c, f]: Food, grams: number) {
+    token.current = crypto.randomUUID();
+    setMatches([]);
+    setItems([{ name: name.slice(0, 100), grams, kcal, p, c, f }]);
+    setSource(t("מאגר משרד הבריאות · ישראל", "Israel Ministry of Health"));
+    setReply("");
+  }
   useEffect(() => {
     if (!active) {
       generation.current++;
+      setMatches([]);
+      setLimit(6);
+      setSource("");
+      setLookupFailed(false);
       setItems([]);
       setThread("");
       setReply("");
@@ -59,17 +75,65 @@ export function MealChat({
   function send() {
     if (pending || busy || (!text.trim() && !image)) return;
     open("chat");
-    if (ok) void ask();
+    void ask();
   }
   async function ask(approved = ok) {
     const request = generation.current;
-    if (lock.current || pending || !approved || (!image && !text.trim()))
-      return;
+    if (lock.current || pending || (!image && !text.trim())) return;
     lock.current = true;
     wait(true);
     fail("");
     setItems([]);
+    setMatches([]);
+    setLookupFailed(false);
+    setSource("");
+    setReply("");
     try {
+      const weighed = !image && !thread ? weighedProduct(text) : undefined;
+      if (weighed) {
+        if (weighed.weight <= 0 || weighed.weight > 10000) {
+          setLookupFailed(true);
+          fail(
+            t(
+              "יש להזין משקל חיובי עד 10,000 גרם",
+              "Enter a positive weight up to 10,000 g",
+            ),
+          );
+          return;
+        }
+        let rows: Food[];
+        try {
+          rows = await loadCatalog();
+        } catch {
+          if (request !== generation.current) return;
+          setLookupFailed(true);
+          fail(
+            t(
+              "המאגר הישראלי לא נטען. נסו שוב או הזינו ידנית.",
+              "Catalog unavailable. Retry or enter manually.",
+            ),
+          );
+          return;
+        }
+        if (request !== generation.current) return;
+        const found = search(rows, weighed.query);
+        if (found.length === 1) {
+          selectFood(found[0], weighed.weight);
+          return;
+        }
+        if (found.length) {
+          setMatches(found);
+          setLimit(6);
+          return;
+        }
+        setSource(
+          t(
+            "לא נמצאה התאמה במאגר הישראלי · הערכת Gemini",
+            "No Israeli catalog match · Gemini estimate",
+          ),
+        );
+      }
+      if (!approved) return;
       const { client } = await import("./cloud.ts");
       const id = crypto.randomUUID();
       const { data, error } = await client.functions.invoke("meal", {
@@ -85,7 +149,11 @@ export function MealChat({
         setText("");
       }
       setReply(!data.items.length && context.length < 1450 ? "" : data.reply);
-      setItems(data.items);
+      setItems(
+        weighed && data.items.length === 1
+          ? [{ ...data.items[0], grams: weighed.weight }]
+          : data.items,
+      );
     } catch (e: any) {
       if (request !== generation.current) return;
       fail(
@@ -216,7 +284,38 @@ export function MealChat({
       )}
       {preview}
       {text && <p dir="auto">{text}</p>}
-      {!ok ? (
+      {source && <p role="status">{source}</p>}
+      {pending ? (
+        <p role="status">{t("בודק את הארוחה…", "Checking meal…")}</p>
+      ) : matches.length ? (
+        <>
+          <p>
+            {t(
+              "איזה מוצר לבחור? · משרד הבריאות, ישראל",
+              "Choose a product · Israel Ministry of Health",
+            )}
+          </p>
+          <div className="matches">
+            {matches.slice(0, limit).map((food, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => selectFood(food, weighedProduct(text)!.weight)}
+              >
+                {food[0]} <bdi>{food[1]} kcal / 100g</bdi>
+              </button>
+            ))}
+            {matches.length > limit && (
+              <button onClick={() => setLimit(limit + 6)}>
+                {t("עוד תוצאות", "More results")}
+              </button>
+            )}
+          </div>
+          <button className="manual" onClick={() => open("")}>
+            {t("עריכת החיפוש", "Edit search")}
+          </button>
+        </>
+      ) : items.length ? null : !ok && !lookupFailed ? (
         <>
           <p>
             {t(
@@ -236,8 +335,6 @@ export function MealChat({
             {t("אישור ושליחה", "Agree and send")}
           </button>
         </>
-      ) : pending ? (
-        <p role="status">{t("מנתח את הארוחה…", "Analyzing meal…")}</p>
       ) : (
         !items.length && (
           <div className="composer entry">

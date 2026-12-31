@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { splits, grams, search, type Food } from "./nutrition.ts";
+import { splits, grams, search, loadCatalog, type Food } from "./nutrition.ts";
 import type { Day } from "./store.ts";
 type T = (he: string, en: string) => string;
 export function Goals({
@@ -174,7 +174,7 @@ export function Goals({
     </>
   );
 }
-let catalog: Promise<Food[]> | undefined;
+
 export function IsraeliFoods({ t, initial = "" }: { t: T; initial?: string }) {
   const [q, setQ] = useState(initial),
     [rows, setRows] = useState<Food[]>(),
@@ -183,19 +183,12 @@ export function IsraeliFoods({ t, initial = "" }: { t: T; initial?: string }) {
     [error, fail] = useState(false);
   useEffect(() => {
     if (q.trim().length < 2) return;
-    catalog ??= fetch(import.meta.env.BASE_URL + "foods-il.json", {
-      signal: AbortSignal.timeout(12000),
-    }).then((r) => {
-      if (!r.ok) throw Error();
-      return r.json();
-    });
-    catalog
+    loadCatalog()
       .then((data) => {
         setRows(data);
         fail(false);
       })
       .catch(() => {
-        catalog = undefined;
         fail(true);
       });
   }, [q]);
