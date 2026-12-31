@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { splits, grams, search, loadCatalog, type Food } from "./nutrition.ts";
+import {
+  splits,
+  grams,
+  foodKey,
+  search,
+  loadCatalog,
+  type Food,
+} from "./nutrition.ts";
 import type { Day } from "./store.ts";
 type T = (he: string, en: string) => string;
 export function Goals({
@@ -175,7 +182,17 @@ export function Goals({
   );
 }
 
-export function IsraeliFoods({ t, initial = "" }: { t: T; initial?: string }) {
+export function IsraeliFoods({
+  t,
+  cloud,
+  initial = "",
+}: {
+  t: T;
+  cloud: boolean;
+  initial?: string;
+}) {
+  const [lookup, setLookup] = useState(""),
+    [favorite, setFavorite] = useState<string>();
   const [q, setQ] = useState(initial),
     [rows, setRows] = useState<Food[]>(),
     [chosen, choose] = useState<Food>(),
@@ -192,10 +209,35 @@ export function IsraeliFoods({ t, initial = "" }: { t: T; initial?: string }) {
         fail(true);
       });
   }, [q]);
+  useEffect(() => {
+    setFavorite(undefined);
+    if (!cloud || chosen || !rows || q.trim().length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      import("./cloud.ts")
+        .then((c) => c.preferredFood(foodKey(q)))
+        .then((name) => {
+          if (live) setFavorite(name);
+        })
+        .catch(() => {});
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [cloud, chosen, q, rows]);
   const results =
     rows && q.trim().length >= 2 && !chosen ? search(rows, q) : [];
+  const index = results.findIndex((row) => row[0] === favorite);
+  if (index > 0) results.unshift(...results.splice(index, 1));
   return (
     <>
+      {cloud && chosen && lookup && (
+        <>
+          <input type="hidden" name="lookup" value={lookup} />
+          <input type="hidden" name="product" value={chosen[0]} />
+        </>
+      )}
       <label>
         {t("שם המזון", "Food")}
         <input
@@ -249,6 +291,7 @@ export function IsraeliFoods({ t, initial = "" }: { t: T; initial?: string }) {
                       key={i}
                       onClick={(e) => {
                         const form = e.currentTarget.form!;
+                        setLookup(foodKey(q));
                         choose(row);
                         setQ(row[0].slice(0, 100));
                         for (const [j, key] of [

@@ -9,6 +9,7 @@ export type Meal = {
   f: number;
 };
 export type Day = {
+  foodChoice?: { lookup: string; product: string };
   date: string;
   goal: number;
   mode: number;

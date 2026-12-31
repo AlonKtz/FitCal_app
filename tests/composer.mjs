@@ -14,7 +14,8 @@ try {
 export const owner=async()=>true
 export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async()=>({data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
 export const loadDay=async date=>({date,steps:0,active:0,mode:1,goal:2000,targets:[100,150,50],meals:[]})
-export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);return copy}
+export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);if(copy.foodChoice){localStorage.setItem('mock:'+copy.foodChoice.lookup,copy.foodChoice.product);delete copy.foodChoice}return copy}
+export const preferredFood=async key=>localStorage.getItem('mock:'+key)
 `,
     }),
   );
@@ -74,9 +75,32 @@ export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);r
   await page.locator(".matches button").filter({ hasText: "עם פרי" }).click();
   await page.getByText(/אישור ושמירה/).click();
   await expect(field).toHaveValue("");
+  await page.reload();
+  await field.fill("קוטג׳ 5% תנובה 100 גרם");
+  await field.press("Enter");
+  await expect(page.getByText("הבחירה הקבועה שלך")).toBeVisible();
+  await page.keyboard.press("Escape");
   await field.fill("יוגורט פרו 150 גרם");
   await field.press("Enter");
   await expect(page.getByText(/אישור ושמירה/)).toContainText("135 kcal");
+  await page.keyboard.press("Escape");
+  async function cottage(query, kcal) {
+    await field.fill(query);
+    await field.press("Enter");
+    await expect(page.getByText(/אישור ושמירה/)).toContainText(kcal + " kcal");
+  }
+  await cottage("קוטג 100 גרם", 95);
+  await page.getByText("החלפת מוצר").click();
+  await page.locator(".matches button").filter({ hasText: "9%" }).click();
+  await page.getByText(/אישור ושמירה/).click();
+  await expect(field).toHaveValue("");
+  await cottage("קוטג׳ 5% 100 גרם", 95);
+  await page.keyboard.press("Escape");
+  await cottage("200 גרם קוטג", 252);
+  await page.getByText("החלפת מוצר").click();
+  await page.locator(".matches button").first().click();
+  await page.keyboard.press("Escape");
+  await cottage("100 גרם קוטג", 126);
 } finally {
   await browser.close();
   server.httpServer.close();

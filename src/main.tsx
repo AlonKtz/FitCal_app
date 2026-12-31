@@ -216,6 +216,11 @@ function App() {
     const id = token.current;
     save((row) => {
       if (panel === "meal") {
+        if (data.get("lookup"))
+          row.foodChoice = {
+            lookup: String(data.get("lookup")),
+            product: String(data.get("product")),
+          };
         const grams = n("grams"),
           scale = data.get("basis") === "100" ? grams / 100 : 1;
         if (scale === 0) throw Error("grams");
@@ -495,7 +500,7 @@ function App() {
           <form key={panel} onSubmit={submit}>
             {panel === "meal" && (
               <>
-                <IsraeliFoods t={t} />
+                <IsraeliFoods cloud={cloudMode && !demo} t={t} />
                 {field("grams", t("משקל בגרמים", "Grams"))}
                 <label>
                   {t("ערכים תזונתיים", "Nutrition")}

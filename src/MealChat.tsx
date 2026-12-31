@@ -5,6 +5,7 @@ import { type Meal, add, type Day } from "./store.ts";
 import {
   loadCatalog,
   matchFood,
+  foodKey,
   weighedProduct,
   type Food,
 } from "./nutrition.ts";
@@ -55,7 +56,10 @@ export function MealChat({
   const generation = useRef(0);
   const [matches, setMatches] = useState<Food[]>([]),
     [alternatives, setAlternatives] = useState<Food[]>([]),
-    [rememberPro, setRememberPro] = useState(false),
+    [choice, setChoice] = useState<Day["foodChoice"]>(),
+    [lookup, setLookup] = useState(""),
+    [usual, setUsual] = useState(false),
+    [portion, setPortion] = useState(0),
     [limit, setLimit] = useState(6),
     [source, setSource] = useState(""),
     [lookupFailed, setLookupFailed] = useState(false);
@@ -71,7 +75,9 @@ export function MealChat({
       generation.current++;
       setMatches([]);
       setAlternatives([]);
-      setRememberPro(false);
+      setChoice(undefined);
+      setLookup("");
+      setUsual(false);
       setLimit(6);
       setSource("");
       setLookupFailed(false);
@@ -94,6 +100,10 @@ export function MealChat({
     fail("");
     setItems([]);
     setMatches([]);
+    setChoice(undefined);
+    setLookup("");
+    setUsual(false);
+    setAlternatives([]);
     setLookupFailed(false);
     setSource("");
     setReply("");
@@ -125,13 +135,33 @@ export function MealChat({
           return;
         }
         if (request !== generation.current) return;
-        const {
-          options: found,
-          preferred,
-          remember,
-        } = matchFood(rows, weighed.query, localStorage.getItem("fitcal.pro"));
+        const key = foodKey(weighed.query);
+        const { options: found, preferred: defaultFood } = matchFood(
+          rows,
+          weighed.query,
+        );
+        let saved: string | undefined;
+        if (found.length > 1 && key && key.length <= 256) {
+          saved = await import("./cloud.ts")
+            .then((c) => c.preferredFood(key))
+            .catch(() => {
+              if (request === generation.current)
+                fail(
+                  t(
+                    "ההעדפה לא נטענה. כדאי לבדוק את המוצר לפני השמירה.",
+                    "Preference unavailable. Check the product before saving.",
+                  ),
+                );
+              return undefined;
+            });
+          if (request !== generation.current) return;
+          setLookup(key);
+        }
+        const remembered = found.find((r) => r[0] === saved);
+        const preferred = remembered ?? defaultFood;
+        setUsual(!!remembered);
+        setPortion(weighed.weight);
         setAlternatives(found);
-        setRememberPro(!!remember);
         if (preferred || found.length === 1) {
           selectFood(preferred ?? found[0], weighed.weight);
           return;
@@ -315,7 +345,11 @@ export function MealChat({
               <button
                 key={i}
                 type="button"
-                onClick={() => selectFood(food, weighedProduct(text)!.weight)}
+                onClick={() => {
+                  if (lookup) setChoice({ lookup, product: food[0] });
+                  setUsual(false);
+                  selectFood(food, portion);
+                }}
               >
                 {food[0]} <bdi>{food[1]} kcal / 100g</bdi>
               </button>
@@ -369,11 +403,12 @@ export function MealChat({
       <p aria-live="polite" dir="auto">
         {reply}
       </p>
-      {rememberPro && (
+      {usual && <small>{t("הבחירה הקבועה שלך", "Your usual choice")}</small>}
+      {choice && (
         <small>
           {t(
-            "הבחירה שתישמר תהיה ברירת המחדל ליוגורט PRO במכשיר הזה",
-            "Your saved choice becomes the default PRO yogurt on this device",
+            "הבחירה שלך תישמר בחשבון לאחר שמירת הארוחה",
+            "Your choice will sync when you save the meal",
           )}
         </small>
       )}
@@ -383,6 +418,7 @@ export function MealChat({
           disabled={busy}
           className="manual"
           onClick={() => {
+            setPortion(items[0].grams || portion);
             setMatches(alternatives);
             setItems([]);
           }}
@@ -394,7 +430,8 @@ export function MealChat({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            const saved = await save((d) =>
+            const saved = await save((d) => {
+              if (choice) d.foodChoice = choice;
               items.forEach((m, i) => {
                 const scale = m.grams / 100;
                 add(d, {
@@ -405,11 +442,9 @@ export function MealChat({
                   c: m.c * scale,
                   f: m.f * scale,
                 });
-              }),
-            );
+              });
+            });
             if (saved) {
-              if (rememberPro)
-                localStorage.setItem("fitcal.pro", items[0].name);
               setText("");
               setImage("");
             }

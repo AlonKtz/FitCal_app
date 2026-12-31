@@ -68,11 +68,19 @@ export function weighedProduct(text: string) {
 }
 
 // Resolve common defaults only when the user did not specify a conflicting variant.
-export function matchFood(
-  rows: Food[],
-  query: string,
-  usualPro?: string | null,
-) {
+export function foodKey(query: string) {
+  return normalize(query)
+    .split(/\s+/)
+    .map((w) => (w === "pro" ? "פרו" : w === "yogurt" ? "יוגורט" : w))
+    .sort()
+    .join(" ");
+}
+export function matchFood(rows: Food[], query: string, saved?: string | null) {
+  const result = candidates(rows, query);
+  const remembered = result.options.find((r) => r[0] === saved);
+  return { ...result, preferred: remembered ?? result.preferred };
+}
+function candidates(rows: Food[], query: string) {
   const q = normalize(query).replace(/\s+/g, " ");
   const words = q.split(" ");
   if (
@@ -126,7 +134,6 @@ export function matchFood(
       words.includes("yogurt")) &&
     words.some((w) => ["פרו", "pro", "חלבון"].includes(w))
   ) {
-    const generic = !/\d|פרי|פירות|טבעי|רגיל|לבן|fruit|plain/.test(q);
     const terms = words
       .filter(
         (w) =>
@@ -155,8 +162,7 @@ export function matchFood(
     );
     return {
       options,
-      preferred: generic ? options.find((r) => r[0] === usualPro) : undefined,
-      remember: generic && options.length > 1,
+      preferred: undefined,
     };
   }
   return { options: search(rows, q), preferred: undefined };

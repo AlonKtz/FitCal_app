@@ -23,7 +23,35 @@ export async function owner() {
     .select("user_id")
     .maybeSingle()
     .throwOnError();
+  if (result.data && typeof localStorage !== "undefined") {
+    try {
+      const product = localStorage.getItem("fitcal.pro");
+      if (product) {
+        await client
+          .from("fitcal_food_preferences")
+          .upsert(
+            { user_id: result.data.user_id, lookup: "יוגורט פרו", product },
+            { ignoreDuplicates: true },
+          )
+          .throwOnError();
+        localStorage.removeItem("fitcal.pro");
+      }
+    } catch {
+      /* Retry the legacy import on next sign-in. */
+    }
+  }
   return !!result.data;
+}
+export async function preferredFood(
+  lookup: string,
+): Promise<string | undefined> {
+  const { data } = await client
+    .from("fitcal_food_preferences")
+    .select("product")
+    .eq("lookup", lookup)
+    .maybeSingle()
+    .throwOnError();
+  return data?.product;
 }
 const versions = new WeakMap<Day, number>();
 export async function loadDay(date: string) {
@@ -71,6 +99,7 @@ export async function writeDay(current: Day, change: (d: Day) => void) {
   if (result.error?.code === "23505" || (!result.error && !result.data))
     throw Error("conflict");
   if (result.error) throw result.error;
+  delete data.foodChoice;
   versions.set(data, result.data!.revision);
   return data;
 }
