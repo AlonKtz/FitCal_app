@@ -1,3 +1,4 @@
+import { MealChat } from "./MealChat.tsx";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -80,6 +81,8 @@ function App() {
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [count, more] = useState(10);
+  const [composer, setComposer] = useState<HTMLDivElement | null>(null);
+  const ai = cloudMode && import.meta.env.VITE_GEMINI_ENABLED === "true";
   const dialog = useRef<HTMLDialogElement>(null),
     lock = useRef(false),
     token = useRef("");
@@ -155,7 +158,7 @@ function App() {
     };
   }, [date]);
   async function save(change: (d: Day) => void, close = true) {
-    if (lock.current || !day) return;
+    if (lock.current || !day) return false;
     lock.current = true;
     setBusy(true);
     try {
@@ -167,8 +170,10 @@ function App() {
         setDay(await (await import("./cloud.ts")).writeDay(day, change));
       else setDay(await update(date, change));
       if (close) open("");
+      return true;
     } catch (e) {
       report(e);
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -350,11 +355,15 @@ function App() {
         )}
       </section>
       <footer>
-        <button className="entry" onClick={() => open("meal")}>
-          <Plus />
-          {t("מה אכלת היום?", "What did you eat?")}
-          <Utensils size={19} />
-        </button>
+        {ai ? (
+          <div ref={setComposer} />
+        ) : (
+          <button className="entry" onClick={() => open("meal")}>
+            <Plus />
+            {t("מה אכלת היום?", "What did you eat?")}
+            <Utensils size={19} />
+          </button>
+        )}
         <nav>
           {tabs.map(([key, label, Icon]) => (
             <button
@@ -383,14 +392,18 @@ function App() {
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
-        {panel === "chat" ? (
-          <>
-            <MealChat en={en} busy={busy} save={save} />
-            <button disabled={busy} onClick={() => open("meal")}>
-              {t("הזנה ידנית", "Manual entry")}
-            </button>
-          </>
-        ) : panel === "settings" ? (
+        {ai && composer && (
+          <MealChat
+            key={date}
+            host={composer}
+            active={panel === "chat"}
+            open={open}
+            en={en}
+            busy={busy}
+            save={save}
+          />
+        )}
+        {panel === "chat" ? null : panel === "settings" ? (
           <>
             <button className="primary" onClick={() => setEn(!en)}>
               {en ? "עברית" : "English"}
@@ -479,17 +492,6 @@ function App() {
           </>
         ) : (
           <form key={panel} onSubmit={submit}>
-            {panel === "meal" &&
-              cloudMode &&
-              import.meta.env.VITE_GEMINI_ENABLED === "true" && (
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => open("chat")}
-                >
-                  {t("צ׳אט וצילום ארוחה", "Chat and photo")}
-                </button>
-              )}
             {panel === "meal" && (
               <>
                 <label>
@@ -577,7 +579,10 @@ function Gate() {
     import("./cloud.ts")
       .then(async ({ client, owner }) => {
         client.auth.onAuthStateChange((event) => {
-          if (event === "SIGNED_OUT") set("login");
+          if (event === "SIGNED_OUT") {
+            sessionStorage.removeItem("mealConsent");
+            set("login");
+          }
         });
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
@@ -663,4 +668,3 @@ function Logout() {
 createRoot(document.getElementById("root")!).render(
   cloudMode ? <Gate /> : <App />,
 );
-import { MealChat } from "./MealChat.tsx";

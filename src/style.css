@@ -208,7 +208,7 @@ footer {
   font-size: 1.1rem;
   background: linear-gradient(135deg, #292b2d, #111214);
 }
-.entry svg:first-child {
+.entry:not(.composer) svg:first-child {
   background: var(--green);
   color: black;
   border-radius: 50%;
@@ -290,23 +290,61 @@ select {
   font-size: 0.8rem;
   padding: 2px 0 5px;
 }
-.chat textarea {
-  width: 100%;
-  padding: 12px;
-  min-height: 88px;
-  font: inherit;
-  background: #212225;
-  border: var(--line);
-  border-radius: 12px;
+
+.entry.composer {
+  padding: 4px 6px;
+  gap: 4px;
 }
-.chat input[type="checkbox"] {
-  width: 22px;
-  min-width: 22px;
-  min-height: 22px;
-  display: inline;
-  vertical-align: middle;
-  accent-color: var(--green);
+.composer .draft {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 1rem;
+  cursor: text;
+}
+.composer:focus-within {
+  border-color: var(--green);
+}
+.composer .draft::placeholder {
+  color: #c6c7c9;
+  opacity: 1;
+}
+.composer .send {
+  background: var(--green);
+  border-radius: 50%;
+  color: #090a0b;
+}
+.composer .send:disabled {
+  opacity: 0.8;
+}
+.manual {
+  margin: auto;
+  font-size: 0.86rem;
+  color: #c6c7c9;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.attachment {
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: #232426;
+}
+.attachment img {
+  object-fit: cover;
+  border-radius: 6px;
 }
 .chat p {
-  font-size: 0.94rem;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+footer:has(.composer) nav button {
+  padding-top: 3px;
+}
+@media (max-height: 680px) {
+  footer:has(.composer) {
+    position: sticky;
+  }
 }
