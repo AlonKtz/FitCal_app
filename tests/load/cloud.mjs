@@ -88,7 +88,7 @@ export async function cloudRun(actors, port, password) {
           else {
             const result = await request(
               actor,
-              "/fitcal_days?select=user_id,data,revision",
+              "/fitcal_days?day=eq.2026-12-31&select=user_id,data,revision",
             );
             assert.equal(result.length, 1);
             assert.equal(result[0].user_id, actor.id);
