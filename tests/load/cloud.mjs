@@ -95,12 +95,6 @@ export async function cloudRun(actors, port, password) {
             assert.equal(result[0].revision, 2 + Math.floor(i / 10));
           }
         }
-        await page.getByLabel("יום קודם").click();
-        await expect(page.locator("button.activity")).toBeVisible();
-        await page.getByLabel("יום הבא").click();
-        await expect(page.locator("button.activity")).toContainText(
-          (9100 + i).toLocaleString("en-US"),
-        );
       }),
     );
     console.log(
@@ -169,6 +163,12 @@ export async function cloudRun(actors, port, password) {
         await page.locator("dialog button.primary").click();
         await expect(page.locator("dialog")).not.toBeVisible();
         await page.reload();
+        await expect(page.locator("button.activity")).toContainText(
+          (9100 + i).toLocaleString("en-US"),
+        );
+        await page.getByLabel("יום קודם").click();
+        await expect(page.locator("button.activity")).toBeVisible();
+        await page.getByLabel("יום הבא").click();
         await expect(page.locator("button.activity")).toContainText(
           (9100 + i).toLocaleString("en-US"),
         );
