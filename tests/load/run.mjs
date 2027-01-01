@@ -139,6 +139,13 @@ try {
     ),
   );
   if (process.argv.includes("--cloud")) {
+    for (const [i, a] of actors.slice(0, 4).entries()) {
+      const day = "2024-01-01";
+      await as(a, "insert into public.fitcal_days(day,data) values ($1,$2)", [
+        day,
+        { ...payload(a), date: day, weight: 75 + i },
+      ]);
+    }
     await (await import("./cloud.mjs")).cloudRun(actors, port, password);
     await pool.query("delete from public.fitcal_days where day<>$1", [date]);
     await pool.query(

@@ -168,6 +168,7 @@ export async function cloudRun(actors, port, password) {
         );
         await page.locator(".pill").click();
         await page.getByText("איך לחשב את היעד שלי?").click();
+        await expect(page.getByLabel("משקל בק״ג")).toHaveValue(String(75 + i));
         await page.getByLabel("מין לחישוב").selectOption("0");
         await page.getByLabel("גיל", { exact: true }).fill(String(30 + i));
         await page.getByLabel("גובה בס״מ").fill("180");
