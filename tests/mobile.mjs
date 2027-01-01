@@ -13,7 +13,30 @@ try {
   await expect(page.locator(".credit")).toContainText("כץ יזמות");
   await expect(page.locator(".credit")).toBeInViewport();
   await page.evaluate(() => document.fonts.ready);
+  const filled = page.locator(".filled").first();
+  await expect(filled).toBeVisible();
+  await expect
+    .poll(() =>
+      filled.evaluate(
+        (el) =>
+          el.getBoundingClientRect().width /
+          el.parentElement.getBoundingClientRect().width,
+      ),
+    )
+    .toBeGreaterThan(0.76);
+  const before = await filled.evaluate(
+    (el) => getComputedStyle(el, "::after").transform,
+  );
+  await expect
+    .poll(
+      () => filled.evaluate((el) => getComputedStyle(el, "::after").transform),
+      { timeout: 3800 },
+    )
+    .not.toEqual(before);
   await page.screenshot({ path: "preview.png" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(filled).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(url);
   await page.click(".entry");
   for (const [key, value] of Object.entries({

@@ -1,3 +1,6 @@
+import { DayWindow, offsetDay } from "./dayWindow.ts";
+import { record } from "./monitor.ts";
+import { Health } from "./Health.tsx";
 import { ActivityFields } from "./Calculators.tsx";
 import { History } from "./History.tsx";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
@@ -71,7 +74,11 @@ function Dial({ ratio }: { ratio: number }) {
           d="M180 10v24"
           strokeWidth="5.6"
           stroke={i < Math.round(ratio * 67) ? "var(--green)" : "#343537"}
-          style={{ transitionDelay: i * 4 + "ms" }}
+          className={i < Math.round(ratio * 67) ? "lit" : undefined}
+          style={{
+            transitionDelay: i * 5 + "ms",
+            animationDelay: i * 12 + "ms," + (1100 + i * 20) + "ms",
+          }}
         />
       ))}
     </svg>
@@ -94,6 +101,25 @@ function App() {
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [count, more] = useState(10);
+  const [cache] = useState(
+    () =>
+      new DayWindow((date) =>
+        demo
+          ? Promise.resolve({ ...sample, date })
+          : cloudMode
+            ? import("./cloud.ts").then((c) => c.loadDay(date))
+            : read(date),
+      ),
+  );
+  useEffect(() => {
+    const error = () => record("runtime");
+    window.addEventListener("error", error);
+    window.addEventListener("unhandledrejection", error);
+    return () => {
+      window.removeEventListener("error", error);
+      window.removeEventListener("unhandledrejection", error);
+    };
+  }, []);
   const [editing, setEditing] = useState("");
   const [ios, setIos] = useState(true);
   const [composer, setComposer] = useState<HTMLDivElement | null>(null);
@@ -161,23 +187,25 @@ function App() {
   }
   useEffect(() => {
     let live = true;
-    setDay(undefined);
+    const visible = cache.peek(date);
     const timer = setTimeout(() => {
-      if (live) fail(t("הטעינה מתעכבת", "Loading timed out"));
+      if (live && !visible) fail(t("הטעינה מתעכבת", "Loading timed out"));
     }, 8000);
-    (demo
-      ? Promise.resolve({ ...sample, date })
-      : cloudMode
-        ? import("./cloud.ts").then((c) => c.loadDay(date))
-        : read(date)
-    )
+    const request = cache.get(date);
+    cache.warm(date, today());
+    request
       .then((d) => {
-        if (live) {
+        if (live && !lock.current && cache.peek(date) === d) {
           setDay(d);
           fail("");
         }
       })
-      .catch((e) => live && report(e))
+      .catch((e) => {
+        if (live) {
+          record("load");
+          if (!visible) report(e);
+        }
+      })
       .finally(() => clearTimeout(timer));
     return () => {
       live = false;
@@ -189,16 +217,28 @@ function App() {
     lock.current = true;
     setBusy(true);
     try {
+      let saved: Day;
       if (demo) {
-        const d = structuredClone(day);
-        change(d);
-        setDay(d);
+        saved = structuredClone(day);
+        change(saved);
       } else if (cloudMode)
-        setDay(await (await import("./cloud.ts")).writeDay(day, change));
-      else setDay(await update(date, change));
+        saved = await (await import("./cloud.ts")).writeDay(day, change);
+      else saved = await update(date, change);
+      cache.saved(saved);
+      cache.warm(date, today());
+      setDay(saved);
       if (close) open("");
       return true;
     } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      if (!["nutrition", "barcode"].includes(message))
+        record(
+          message === "conflict"
+            ? "conflict"
+            : message === "limit"
+              ? "quota"
+              : "save",
+        );
       report(e);
       return false;
     } finally {
@@ -307,10 +347,14 @@ function App() {
         Object.assign(row, { steps: n("steps"), active: n("active") });
     });
   }
+  function go(next: string) {
+    if (next === date || lock.current || next > today()) return;
+    fail("");
+    setDay(cache.peek(next));
+    setDate(next);
+  }
   function shift(offset: number) {
-    const v = new Date(date);
-    v.setUTCDate(v.getUTCDate() + offset);
-    setDate(v.toISOString().slice(0, 10));
+    go(offsetDay(date, offset));
   }
   const tabs = [
     ["", t("בית", "Home"), House],
@@ -350,7 +394,7 @@ function App() {
         >
           <ChevronLeft />
         </button>
-        <button onClick={() => setDate(today())}>
+        <button onClick={() => go(today())}>
           {date === today() ? t("היום", "Today") : date}
         </button>
         <button
@@ -362,7 +406,7 @@ function App() {
         </button>
       </section>
       <section className="dial" aria-live="polite">
-        <Dial ratio={d.goal ? eaten / d.goal : 0} />
+        <Dial key={date} ratio={d.goal ? eaten / d.goal : 0} />
         <div>
           <b style={{ fontSize: Math.abs(left) > 9999 ? "15cqw" : undefined }}>
             {fmt(Math.abs(left))}
@@ -391,11 +435,23 @@ function App() {
           return (
             <div key={k}>
               <span>{macros[i]}</span>
-              <progress
+              <span
+                className="track"
+                role="progressbar"
                 aria-label={macros[i]}
-                value={target ? v : 0}
-                max={target || 1}
-              />
+                aria-valuemin={0}
+                aria-valuenow={target ? Math.min(target, v) : 0}
+                aria-valuemax={target || 1}
+              >
+                <span
+                  className="filled"
+                  key={date}
+                  style={{
+                    width:
+                      (target ? Math.min(100, (100 * v) / target) : 0) + "%",
+                  }}
+                />
+              </span>
               <span dir="ltr">
                 {precision(v)} / {target || "–"} g
               </span>
@@ -543,6 +599,7 @@ function App() {
             </button>
             {cloudMode ? (
               <>
+                <Health en={en} />
                 <ArchivePanel t={t} busy={busy} setBusy={setBusy} />
                 <Privacy t={t} />
                 <Logout disabled={busy} />

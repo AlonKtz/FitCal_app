@@ -1,3 +1,4 @@
+import { record } from "./monitor.ts";
 import { useState, useRef } from "react";
 export function ArchivePanel({
   t,
@@ -62,6 +63,7 @@ export function ArchivePanel({
         setStatus(t("קובץ הגיבוי הוכן", "Backup ready"));
       }
     } catch {
+      record("backup");
       setStatus(
         t(
           "הפעולה לא הושלמה. בדקו את החיבור, החשבון והקובץ. ניתן לנסות שוב ללא דריסה.",

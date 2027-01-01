@@ -155,24 +155,25 @@ path {
   align-items: center;
   min-height: 33px;
 }
-progress {
-  width: 100%;
-  height: 7px;
-  appearance: none;
-  border: none;
-  border-radius: 9px;
-  background: #363739;
+.track {
+  display: block;
+  position: relative;
+  height: 9px;
+  background: #393c40;
+  border-radius: 99px;
   overflow: hidden;
 }
-progress::-webkit-progress-bar {
-  background: #363739;
-}
-progress::-webkit-progress-value {
+.filled {
+  display: block;
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
   background: var(--green);
-  border-radius: 9px;
+  transform-origin: left;
 }
-progress::-moz-progress-bar {
-  background: var(--green);
+.filled:dir(rtl) {
+  transform-origin: right;
 }
 .activity > * {
   flex-direction: row;
@@ -608,15 +609,34 @@ nav button:hover,
   body::before {
     animation: drift 17s ease-in-out infinite alternate;
   }
-  progress::-webkit-progress-value {
-    animation: pulse 4.8s ease-in-out infinite;
-    transition: width 0.7s;
+  .filled {
+    animation:
+      fill-in 0.85s cubic-bezier(0.19, 1, 0.32, 1) both,
+      breathe 3.6s ease-in-out infinite;
+    transition: width 0.65s ease-out;
   }
-  progress::-moz-progress-bar {
-    animation: pulse 4.8s ease-in-out infinite;
+  .filled::after,
+  .track::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 60%;
+    background: linear-gradient(105deg, transparent, #fff 53%, transparent);
+    animation: gleam 3.6s ease-in-out infinite;
   }
-  .dial path[stroke="var(--green)"] {
-    animation: pulse 4.8s ease-in-out infinite;
+  .track::before {
+    opacity: 0.12;
+  }
+  .macros > div:nth-child(2) .filled::after {
+    animation-delay: 0.25s;
+  }
+  .macros > div:nth-child(3) .filled::after {
+    animation-delay: 0.5s;
+  }
+  .dial path.lit {
+    animation:
+      tick-in 0.25s ease-out backwards,
+      tick-light 4s ease-in-out infinite;
   }
   dialog[open] {
     animation: appear 0.22s ease-out;
@@ -641,9 +661,46 @@ nav button:hover,
     transform: translate(-7%, 6%) scale(1.07);
   }
 }
-@keyframes pulse {
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes breathe {
   50% {
-    opacity: 0.8;
+    filter: brightness(0.78);
+  }
+}
+@keyframes gleam {
+  0%,
+  18% {
+    transform: translateX(-120%);
+  }
+  70%,
+  100% {
+    transform: translateX(190%);
+  }
+}
+:dir(rtl) > .track::before,
+.filled:dir(rtl)::after {
+  animation-direction: reverse;
+}
+@keyframes tick-in {
+  from {
+    stroke: #343537;
+  }
+}
+@keyframes tick-light {
+  0%,
+  24%,
+  100% {
+    stroke: var(--green);
+  }
+  12% {
+    stroke: #fbffe8;
   }
 }
 @keyframes appear {
@@ -836,4 +893,23 @@ nav button:hover,
 }
 .danger p {
   overflow-wrap: anywhere;
+}
+.budget-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin-top: 12px;
+}
+.budget-grid label {
+  min-width: 0;
+}
+.estimate {
+  color: var(--green);
+  font-weight: 800;
+}
+.goal .platform {
+  margin-block: 12px;
+}
+.goal .platform button {
+  font-size: 0.9rem;
 }

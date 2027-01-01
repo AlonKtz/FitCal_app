@@ -7,6 +7,8 @@ create table fitcal_private.budgets(
 create table fitcal_private.incidents(
  day date, category text, hits bigint not null, primary key(day,category)
 );
+alter table fitcal_private.budgets enable row level security;
+alter table fitcal_private.incidents enable row level security;
 revoke all on fitcal_private.budgets,fitcal_private.incidents from public,anon,authenticated;
 
 create function fitcal_private.consume(k text, cap int) returns boolean

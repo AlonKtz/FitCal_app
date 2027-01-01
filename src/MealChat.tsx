@@ -1,4 +1,5 @@
 import { detectCode, decodeLabel, labelPrefix, encodeLabel } from "./labels.ts";
+import { record } from "./monitor.ts";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import { Plus, Camera, Send, X } from "lucide-react";
@@ -172,6 +173,7 @@ export function MealChat({
         try {
           rows = await loadCatalog();
         } catch {
+          record("catalog");
           if (request !== generation.current) return;
           setLookupFailed(true);
           fail(
@@ -320,6 +322,7 @@ export function MealChat({
           : data.items,
       );
     } catch (e: any) {
+      record(e.context?.status === 429 ? "quota" : "ai");
       if (request !== generation.current) return;
       fail(
         e.context?.status === 429

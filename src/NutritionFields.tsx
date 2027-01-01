@@ -103,7 +103,13 @@ export function Goals({
           onChange={(e) => setGoal(e.target.value)}
         />
       </label>
-      <Budget key={mode} mode={mode} t={t} apply={setGoal} />
+      <Budget
+        weight={day.weight}
+        key={mode}
+        mode={mode}
+        t={t}
+        apply={setGoal}
+      />
       <label>
         {t("חלוקת קלוריות", "Calorie split")}
         <select

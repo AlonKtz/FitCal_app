@@ -122,6 +122,7 @@ export async function writeDay(current: Day, change: (d: Day) => void) {
   const result = await query.select("revision").maybeSingle();
   if (result.error?.code === "23505" || (!result.error && !result.data))
     throw Error("conflict");
+  if (result.error?.code === "PT429") throw Error("limit");
   if (result.error) throw result.error;
   delete data.foodChoice;
   delete data.foodChoices;

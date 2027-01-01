@@ -20,6 +20,8 @@ const response = await fetch(url + "/auth/v1/settings", {
 assert.equal(response.status, 200);
 const settings = await response.json();
 assert.equal(settings.disable_signup, false, "Signups disabled");
+const health = await client.rpc("fitcal_health");
+assert.ok([401, 403].includes(health.status));
 const member = await client.rpc("fitcal_member");
 assert.ok([401, 403].includes(member.status));
 console.log("Signup enabled. Anonymous membership denied.");

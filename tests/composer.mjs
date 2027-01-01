@@ -14,7 +14,11 @@ try {
 export const owner=async()=>true
 export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
 export const history=async()=>[]
-export const loadDay=async date=>({date,steps:0,active:0,mode:1,goal:2000,targets:[100,150,50],meals:[]})
+export const loadDay=async date=>{
+ if(sessionStorage.slow)await new Promise(r=>setTimeout(r,2000));
+ sessionStorage.loaded=(sessionStorage.loaded||"")+date+",";
+ return {date,steps:0,active:0,mode:1,goal:2000,targets:[100,150,50],meals:[]}
+}
 export const writeDay=async(day,fn)=>{const copy=structuredClone(day);fn(copy);for(const c of copy.foodChoices||[])localStorage.setItem('mock:'+c.lookup,c.product);delete copy.foodChoices;if(copy.foodChoice){localStorage.setItem('mock:'+copy.foodChoice.lookup,copy.foodChoice.product);delete copy.foodChoice}return copy}
 export const preferences=async keys=>new Map(keys.map(k=>[k,localStorage.getItem('mock:'+k)]))
 export const preferredFood=async key=>localStorage.getItem('mock:'+key)
@@ -22,6 +26,24 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
     }),
   );
   await page.goto("http://127.0.0.1:4177/FitCal_app/?cloud");
+  await page.waitForFunction(
+    () => sessionStorage.loaded?.split(",").length >= 3,
+  );
+  const previous = page.getByLabel("יום קודם"),
+    next = page.getByLabel("יום הבא");
+  await previous.click();
+  await page.waitForFunction(
+    () => sessionStorage.loaded?.split(",").length >= 4,
+  );
+  await page.evaluate(() => (sessionStorage.slow = "yes"));
+  await next.click();
+  await expect(page.getByText("היום", { exact: true })).toBeVisible({
+    timeout: 450,
+  });
+  await previous.click();
+  await expect(page.locator(".dial")).toBeVisible({ timeout: 450 });
+  await next.click();
+  await page.evaluate(() => sessionStorage.removeItem("slow"));
   const field = page.locator("footer .draft");
   const start = () => page.locator(".add-meal").click();
   await start();
@@ -68,7 +90,14 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.keyboard.press("Escape");
   await page.locator(".pill").click();
   await page.selectOption("select[name=mode]", "0");
-  await page.getByText("חישוב לפי קלוריות תחזוקה").click();
+  await page.getByText("איך לחשב את היעד שלי?").click();
+  await page.getByLabel("מין לחישוב").selectOption("0");
+  await page.getByLabel("גיל", { exact: true }).fill("30");
+  await page.getByLabel("גובה בס״מ").fill("180");
+  await page.getByLabel("משקל בק״ג").fill("80");
+  await page.getByLabel("רמת פעילות בשגרה").selectOption("0");
+  await expect(page.locator(".estimate")).toContainText("2726");
+  await page.getByText("המספר ידוע לי").click();
   await page.getByLabel("קלוריות תחזוקה יומיות ידועות").fill("2400");
   await page.getByLabel("גירעון באחוזים").fill("10");
   await page.getByText(/שימוש ביעד/).click();
