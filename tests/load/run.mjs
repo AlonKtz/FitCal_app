@@ -30,6 +30,9 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000,
   statement_timeout: 8000,
 });
+// Wait for the final socket closures before terminating the temporary server.
+const closed=[];
+pool.on("connect",client=>closed.push(new Promise(resolve=>client.once("end",resolve))));
 const actors = Array.from({ length: 24 }, () => ({
   id: randomUUID(),
   sid: randomUUID(),
@@ -301,5 +304,6 @@ try {
   );
 } finally {
   await pool.end();
+  await Promise.all(closed);
   await db.stop();
 }
