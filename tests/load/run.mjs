@@ -31,8 +31,10 @@ const pool = new Pool({
   statement_timeout: 8000,
 });
 // Wait for the final socket closures before terminating the temporary server.
-const closed=[];
-pool.on("connect",client=>closed.push(new Promise(resolve=>client.once("end",resolve))));
+const closed = [];
+pool.on("connect", (client) =>
+  closed.push(new Promise((resolve) => client.once("end", resolve))),
+);
 const actors = Array.from({ length: 24 }, () => ({
   id: randomUUID(),
   sid: randomUUID(),
@@ -112,6 +114,22 @@ try {
     })),
     foodChoice: { lookup: "rice", product: a.id },
   });
+  await as(
+    actors[1],
+    "insert into public.fitcal_profiles(age,height,sex,level) values(30,180,0,1)",
+  );
+  assert.equal(
+    (await as(owner, "select * from public.fitcal_profiles")).rowCount,
+    0,
+  );
+  assert.equal(
+    (await as(actors[1], "select age from public.fitcal_profiles")).rows[0].age,
+    30,
+  );
+  await assert.rejects(
+    as(actors[1], "update public.fitcal_profiles set age=0"),
+  );
+  await pool.query("delete from fitcal_private.budgets");
   await Promise.all(
     actors.map((a) =>
       as(a, "insert into public.fitcal_days(day,data) values ($1,$2)", [
@@ -285,6 +303,7 @@ try {
     "auth.users",
     "auth.identities",
     "auth.sessions",
+    "public.fitcal_profiles",
     "public.fitcal_days",
     "public.fitcal_food_preferences",
     "public.fitcal_owner",
