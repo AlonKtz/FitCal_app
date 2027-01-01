@@ -1,0 +1,28 @@
+name: Isolated journal load
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/load/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/isolated.yml'
+permissions:
+  contents: read
+jobs:
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm ci --prefix tests/load
+      - run: npm run build
+        env:
+          VITE_GEMINI_ENABLED: "true"
+      - run: node tests/load/run.mjs --cloud
+

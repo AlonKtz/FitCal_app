@@ -93,6 +93,11 @@ try {
   const date = "2026-12-31";
   const payload = (a) => ({
     date,
+    goal: 2000,
+    mode: 1,
+    steps: 0,
+    active: 0,
+    targets: [100, 250, 60],
     meals: Array.from({ length: 30 }, (_, i) => ({
       id: String(i),
       name: "אורז מבושל",
@@ -112,6 +117,19 @@ try {
       ]),
     ),
   );
+  if (process.argv.includes("--cloud")) {
+    await (await import("./cloud.mjs")).cloudRun(actors, port, password);
+    await pool.query("delete from public.fitcal_days where day<>$1", [date]);
+    await pool.query(
+      "update fitcal_private.budgets set started=now()-interval '61 seconds'",
+    );
+    await Promise.all(
+      actors.map((a) => as(a, "update public.fitcal_days set revision=1")),
+    );
+    await pool.query(
+      "update fitcal_private.budgets set started=now()-interval '61 seconds'",
+    );
+  }
   const run = async (label, count, job) => {
     const t = performance.now(),
       durations = [];
@@ -140,11 +158,11 @@ try {
     );
   };
   await run("mixed", 500, async (a, j, i) => {
-    if (i % 5 === 0) {
+    if (i % 25 === 0) {
       const r = await as(
         a,
         "update public.fitcal_days set data=$1,revision=revision+1 where day=$2 and revision=$3 returning revision",
-        [payload(a), date, i / 5 + 1],
+        [payload(a), date, i / 25 + 1],
       );
       assert.equal(r.rowCount, 1);
     } else {
@@ -158,22 +176,56 @@ try {
       assert.equal(r.rows[0].product, a.id);
     }
   });
+  const expire = () =>
+    pool.query(
+      "update fitcal_private.budgets set started=now()-interval '61 seconds'",
+    );
+  await expire();
+  const burst = await Promise.allSettled(
+    Array.from({ length: 48 }, () =>
+      as(actors[1], "update public.fitcal_days set data=data where day=$1", [
+        date,
+      ]),
+    ),
+  );
+  assert.equal(burst.filter((r) => r.status === "fulfilled").length, 30);
+  assert.equal(
+    burst.filter((r) => r.status === "rejected" && r.reason.code === "PT429")
+      .length,
+    18,
+  );
+  await assert.rejects(
+    as(actors[1], "update public.fitcal_food_preferences set product=product"),
+    { code: "PT429" },
+  );
+  await Promise.all(
+    Array.from({ length: 10 }, () =>
+      as(actors[1], "select public.fitcal_report('load')"),
+    ),
+  );
+  assert.equal(
+    (await as(owner, "select * from public.fitcal_health()")).rows[0].hits,
+    "6",
+  );
+  assert.equal(
+    (await as(actors[1], "select * from public.fitcal_health()")).rowCount,
+    0,
+  );
+  await as(actors[1], "select public.fitcal_report('unknown')");
   const racers = await Promise.all(
     actors.map(() =>
-      as(
-        owner,
-        "update public.fitcal_days set revision=102 where revision=101",
-      ),
+      as(owner, "update public.fitcal_days set revision=22 where revision=21"),
     ),
   );
   assert.equal(
     racers.reduce((s, r) => s + r.rowCount, 0),
     1,
   );
+  await expire();
   if (process.argv.includes("--soak")) {
     await run("sustained", 600, async (a, j, i) => {
       const r =
-        i % 5 === 0
+        i % 25 === 0
           ? await as(
               a,
               "update public.fitcal_days set data=$1,revision=revision+1 where day=$2 returning user_id",
