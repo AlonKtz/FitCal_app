@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   draft,
   calculate,
@@ -37,8 +37,10 @@ function Picker({
         })
         .catch(() => fail(true));
   }, [q, rows]);
-  const results =
-    rows && q.trim().length >= 2 ? matchFood(rows, q).options : [];
+  const results = useMemo(
+    () => (rows && q.trim().length >= 2 ? matchFood(rows, q).options : []),
+    [q, rows],
+  );
   return (
     <>
       <input

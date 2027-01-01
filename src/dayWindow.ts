@@ -45,8 +45,16 @@ export class DayWindow {
     for (const d of neighbors) void this.get(d).catch(() => {});
   }
   saved(day: Day) {
+    const previous = this.peek(day.date);
     this.requests.delete(day.date);
     this.days.set(day.date, { day, at: Date.now() });
+    if (
+      previous &&
+      previous.goal === day.goal &&
+      previous.mode === day.mode &&
+      previous.targets.every((v, i) => v === day.targets[i])
+    )
+      return;
     // A later empty day can inherit goals from the edited day.
     const next = offsetDay(day.date, 1);
     this.requests.delete(next);

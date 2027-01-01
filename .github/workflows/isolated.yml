@@ -24,5 +24,7 @@ jobs:
       - run: npm run build
         env:
           VITE_GEMINI_ENABLED: "true"
+      - run: npm test
+      - run: node tests/performance.mjs
       - run: node tests/load/run.mjs --cloud
 

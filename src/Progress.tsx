@@ -37,8 +37,8 @@ export function Progress({
     let live = true;
     fail(false);
     import("./cloud.ts")
-      .then(async ({ readProfile }) => {
-        const { profile } = await readProfile(day.date);
+      .then(async ({ profileOnly }) => {
+        const profile = await profileOnly();
         if (live) set(profile);
       })
       .catch(() => {

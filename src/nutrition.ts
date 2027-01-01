@@ -75,44 +75,59 @@ function staple(rows: Food[], q: string) {
     ),
   };
 }
+// The loaded catalog is immutable. Index text once, without retaining discarded catalogs.
+const indexes = new WeakMap<Food[], string[]>();
 export function search(rows: Food[], query: string) {
-  const direct = staple(rows, normalize(query).replace(/\s+/g, " "));
+  const normalized = normalize(query).replace(/\s+/g, " ");
+  const direct = staple(rows, normalized);
   if (direct) return direct.options;
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const terms = normalized.split(" ").filter(Boolean);
   if (!terms.length) return [];
-  const rank = (row: Food) => {
-    const name = normalize(row[0]).replace(/\s+/g, " ");
-    if (name === terms.join(" ")) return 0;
-    if (name.split(" ")[0] === terms[0]) return 1;
-    if (terms.every((w) => name.split(" ").includes(w))) return 2;
-    return 3;
-  };
-  return rows
-    .filter((row) => {
-      const name = normalize(row[0] + " " + row[5]);
-      if (
-        terms.some((w) => /^מבושל(?:ת|ות|ים)?$/.test(w)) &&
-        !terms.includes("לא") &&
-        name.includes("לא מבושל")
-      )
-        return false;
-      const percentages = [...query.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|אחוז)/g)];
-      if (
-        percentages.some(
-          (m) =>
-            ![...row[0].matchAll(/(\d+(?:\.\d+)?)\s*%/g)].some(
-              (n) => Number(n[1]) === Number(m[1]),
-            ),
-        )
-      )
-        return false;
-      return terms.every((word) =>
-        /^\d+(\.\d+)?$/.test(word)
-          ? name.split(/\s+/).includes(word)
-          : name.includes(word),
+  const cooked =
+    !terms.includes("לא") && terms.some((w) => /^מבושל(?:ת|ות|ים)?$/.test(w));
+  const percentages = Array.from(
+    query.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|אחוז)/g),
+    (m) => Number(m[1]),
+  );
+  const numeric = terms.filter((w) => /^\d+(\.\d+)?$/.test(w));
+  let names = indexes.get(rows);
+  if (!names) {
+    names = rows.map((row) => normalize(row[0] + " " + row[5]));
+    indexes.set(rows, names);
+  }
+  const ranked: Food[][] = [[], [], [], []];
+  for (let i = 0; i < rows.length; i++) {
+    const name = names[i];
+    if (
+      !terms.every((word) => name.includes(word)) ||
+      (cooked && name.includes("לא מבושל"))
+    )
+      continue;
+    if (numeric.length) {
+      const tokens = name.split(/\s+/);
+      if (!numeric.every((word) => tokens.includes(word))) continue;
+    }
+    const row = rows[i];
+    if (percentages.length) {
+      const values = Array.from(row[0].matchAll(/(\d+(?:\.\d+)?)\s*%/g), (m) =>
+        Number(m[1]),
       );
-    })
-    .sort((a, b) => rank(a) - rank(b) || a[0].length - b[0].length);
+      if (!percentages.every((v) => values.includes(v))) continue;
+    }
+    const title = normalize(row[0]).replace(/\s+/g, " ");
+    const words = title.split(" ");
+    const rank =
+      title === normalized
+        ? 0
+        : words[0] === terms[0]
+          ? 1
+          : terms.every((w) => words.includes(w))
+            ? 2
+            : 3;
+    ranked[rank].push(row);
+  }
+  for (const bucket of ranked) bucket.sort((a, b) => a[0].length - b[0].length);
+  return ranked.flat();
 }
 let catalog: Promise<Food[]> | undefined;
 export function loadCatalog() {

@@ -1,16 +1,8 @@
 import "fake-indexeddb/auto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  db,
-  days,
-  read,
-  update,
-  add,
-  backup,
-  restore,
-  total,
-} from "../src/store.ts";
+import { db, days, read, update, backup, restore } from "../src/localStore.ts";
+import { add, total } from "../src/store.ts";
 test("concurrent writes and retries", async () => {
   const date = "2026-12-30";
   await Promise.all(

@@ -42,12 +42,13 @@ export async function owner() {
   }
   return typeof result.data === "string" && !!result.data;
 }
-export async function preferences(keys: string[]) {
-  const { data } = await client
+export async function preferences(keys: string[], signal?: AbortSignal) {
+  const query = client
     .from("fitcal_food_preferences")
     .select("lookup,product")
-    .in("lookup", [...new Set(keys)])
-    .throwOnError();
+    .in("lookup", [...new Set(keys)]);
+  if (signal) query.abortSignal(signal);
+  const { data } = await query.throwOnError();
   return new Map<string, string>(data.map((r) => [r.lookup, r.product]));
 }
 export async function preferredFood(
@@ -136,13 +137,17 @@ export type Profile = {
   sex: number;
   level: number;
 };
+export async function profileOnly() {
+  const p = await client
+    .from("fitcal_profiles")
+    .select("age,height,sex,level")
+    .maybeSingle()
+    .throwOnError();
+  return p.data as Profile | null;
+}
 export async function readProfile(today: string) {
-  const [p, w] = await Promise.all([
-    client
-      .from("fitcal_profiles")
-      .select("age,height,sex,level")
-      .maybeSingle()
-      .throwOnError(),
+  const [profile, w] = await Promise.all([
+    profileOnly(),
     client
       .from("fitcal_days")
       .select("day,kg:data->weight")
@@ -154,7 +159,7 @@ export async function readProfile(today: string) {
       .throwOnError(),
   ]);
   return {
-    profile: p.data as Profile | null,
+    profile,
     weight: w.data as { day: string; kg: number } | null,
   };
 }

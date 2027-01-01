@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChartLine } from "lucide-react";
-import { days, type Day } from "./store.ts";
+import { type Day } from "./store.ts";
 import { weeksOf } from "./progress.ts";
 import { offsetDay } from "./dayWindow.ts";
 
@@ -38,13 +38,15 @@ export function WeightCard({
       ? Promise.resolve(demoWeights(date))
       : cloud
         ? import("./cloud.ts").then((c) => c.previousWeights(date))
-        : days
-            .where("date")
-            .below(date)
-            .reverse()
-            .filter((d) => d.weight !== undefined)
-            .limit(13)
-            .toArray();
+        : import("./localStore.ts").then(({ days }) =>
+            days
+              .where("date")
+              .below(date)
+              .reverse()
+              .filter((d) => d.weight !== undefined)
+              .limit(13)
+              .toArray(),
+          );
     request
       .then((data) => {
         if (live) set(data);

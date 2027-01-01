@@ -7,13 +7,22 @@ const browser = await chromium.launch({ channel: "msedge" });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/assets/cloud-*.js", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: `
 export const owner=async()=>true
-export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
+export const client={
+ from:()=>({select:()=>({maybeSingle:async()=>({data:{user_id:"test"}})})}),
+ rpc:()=>({throwOnError:async()=>({data:[{category:"save",hits:3}]})}),
+ auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>req.body.text==="delay"? new Promise((_,reject)=>{
+ sessionStorage.started="yes"
+ req.signal.addEventListener("abort",()=>{sessionStorage.aborted="yes";reject(Error("abort"))})
+ }):(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
 export const readProfile=async()=>({profile:JSON.parse(sessionStorage.p||"null"),weight:{kg:80,day:"2026-01-01"}})
+export const profileOnly=async()=>JSON.parse(sessionStorage.p||"null")
 export const saveProfile=async p=>{sessionStorage.p=JSON.stringify(p)}
 export const history=async date=>Array.from({length:27},(_,i)=>({date:new Date(Date.parse(date)-(i+1)*86400000).toISOString().slice(0,10),mode:1,goal:2000,weight:82.35-.3*Math.floor((i+1)/7),meals:[{id:"test",name:"test",kcal:2000,grams:100,p:1,c:1,f:1}]}))
 export const previousWeights=async date=>(await history(date)).slice(0,13)
@@ -69,6 +78,13 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.getByText(/אישור ושמירה/).click();
   await start();
   await expect(page.locator(".dial b")).toHaveText("1,800");
+  await field.fill("delay");
+  await field.press("Enter");
+  await page.waitForFunction(() => sessionStorage.started === "yes");
+  await page.keyboard.press("Escape");
+  await expect(field).toBeEnabled({ timeout: 750 });
+  expect(await page.evaluate(() => sessionStorage.aborted)).toBe("yes");
+  await field.fill("");
   const chooser = page.waitForEvent("filechooser");
   await page.getByLabel("צילום או בחירת תמונה").click();
   await (await chooser).setFiles("preview-home.png");
@@ -290,6 +306,38 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   expect(await page.evaluate(() => sessionStorage.lastPrompt)).not.toContain(
     "עוף",
   );
+  await page.locator(".hamburger").click();
+  await page.locator("nav").getByText("הגדרות").click();
+  await page.getByText("דיווחי תקלות · 30 יום").click();
+  await expect(page.locator(".settings details[open]")).toContainText("3");
+  await page.getByText("גיבוי ושחזור בענן").click();
+  await page
+    .locator(".settings input[type=file]")
+    .setInputFiles({
+      name: "sample.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("invalid"),
+    });
+  await expect(page.getByText(/הפעולה לא הושלמה/)).toBeVisible();
+  await page.getByText("English", { exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.keyboard.press("Escape");
+  await page.locator(".hamburger").click();
+  await page.locator("nav").getByText("Add to Home Screen").click();
+  await page.getByText("Android", { exact: true }).click();
+  await expect(page.locator("dialog ol")).toContainText("Chrome");
+  await page.getByText("Apple", { exact: true }).click();
+  await expect(page.locator("dialog ol")).toContainText("Safari");
+  await page.keyboard.press("Escape");
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect(errors).toEqual([]);
 } finally {
   await browser.close();
   server.httpServer.close();

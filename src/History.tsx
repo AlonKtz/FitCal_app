@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { add, total, type Day } from "./store.ts";
 import { Progress } from "./Progress.tsx";
 import { demoWeights } from "./WeightCard.tsx";
-import { days as localDays } from "./store.ts";
+
 type Props = {
   demo: boolean;
   today: string;
@@ -38,18 +38,20 @@ export function History({
       ? Promise.resolve(demoWeights(day.date))
       : cloud
         ? import("./cloud.ts").then((c) => c.history(day.date))
-        : localDays
-            .where("date")
-            .below(day.date)
-            .reverse()
-            .limit(29)
-            .toArray()
-            .then((rows) =>
-              rows.filter(
-                (r) =>
-                  Date.parse(day.date) - Date.parse(r.date) < 30 * 86400000,
+        : import("./localStore.ts").then(({ days: localDays }) =>
+            localDays
+              .where("date")
+              .below(day.date)
+              .reverse()
+              .limit(29)
+              .toArray()
+              .then((rows) =>
+                rows.filter(
+                  (r) =>
+                    Date.parse(day.date) - Date.parse(r.date) < 30 * 86400000,
+                ),
               ),
-            );
+          );
     request
       .then((rows) => {
         if (live) load(rows);
@@ -61,20 +63,22 @@ export function History({
       live = false;
     };
   }, [cloud, demo, day.date, retry]);
-  const days = [day, ...(older || [])];
-  const weights = days.filter((d) => d.weight !== undefined).reverse();
-  const recent = days.flatMap((d) =>
-    groupMeals(d.meals).map((g) => ({ ...g, date: d.date })),
-  );
-  const seen = new Set<string>();
-  const unique = recent.filter((g) => {
-    const key = JSON.stringify(
-      g.items.map((m) => [m.name, m.grams, m.kcal, m.p, m.c, m.f]),
+  const days = useMemo(() => [day, ...(older || [])], [day, older]);
+  const unique = useMemo(() => {
+    const recent = days.flatMap((d) =>
+      groupMeals(d.meals).map((g) => ({ ...g, date: d.date })),
     );
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const seen = new Set<string>();
+    return recent.filter((g) => {
+      const key = JSON.stringify(
+        g.items.map((m) => [m.name, m.grams, m.kcal, m.p, m.c, m.f]),
+      );
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [days]);
+  const weights = days.filter((d) => d.weight !== undefined).reverse();
   const logged = days.filter((d) => d.meals.length);
   return (
     <>

@@ -4,14 +4,19 @@ export function groupMeals(rows: Meal[]) {
   for (const m of rows) {
     // Chat submissions already share a UUID followed by the ingredient index.
     const key = m.id.replace(/^([a-f0-9-]{36})-\d+$/i, "$1");
-    const group = groups.get(key) ?? [];
-    group.unshift(m);
-    groups.set(key, group);
+    const group = groups.get(key);
+    if (group) group.push(m);
+    else groups.set(key, [m]);
   }
   return Array.from(groups, ([id, items]) => {
+    if (items.length > 1) items.reverse();
     const totals = { kcal: 0, p: 0, c: 0, f: 0 };
-    for (const m of items)
-      for (const k of ["kcal", "p", "c", "f"] as const) totals[k] += m[k];
+    for (const m of items) {
+      totals.kcal += m.kcal;
+      totals.p += m.p;
+      totals.c += m.c;
+      totals.f += m.f;
+    }
     return { id, items, ...totals };
   });
 }

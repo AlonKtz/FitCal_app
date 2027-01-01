@@ -40,3 +40,21 @@ test("adult EER estimates require complete inputs", () => {
   assert.equal(maintenance(0, 1, 18, 175, 70), undefined);
   assert.equal(maintenance(0, -1, 30, 175, 70), undefined);
 });
+
+test("ordinary saves keep tomorrow hot, but edited targets invalidate it", async () => {
+  const d = "2026-12-15",
+    next = offsetDay(d, 1);
+  let reads = 0;
+  const cache = new DayWindow(async (date) => {
+    reads++;
+    return empty(date);
+  });
+  const current = await cache.get(d);
+  await cache.get(next);
+  cache.saved({ ...current, steps: 400 });
+  await cache.get(next);
+  assert.equal(reads, 2);
+  cache.saved({ ...current, targets: [10, 20, 30] });
+  await cache.get(next);
+  assert.equal(reads, 3);
+});

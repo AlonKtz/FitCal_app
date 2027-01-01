@@ -13,7 +13,7 @@ import { foodKey, validNutrition } from "./nutrition.ts";
 import { MealEditor } from "./MealEditor.tsx";
 import { Goals, IsraeliFoods } from "./NutritionFields.tsx";
 import { MealChat } from "./MealChat.tsx";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ChevronDown,
@@ -37,16 +37,7 @@ import "@fontsource/heebo/hebrew-500.css";
 import "@fontsource/heebo/hebrew-800.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "./style.css";
-import {
-  add,
-  backup,
-  empty,
-  read,
-  restore,
-  total,
-  update,
-  type Day,
-} from "./store.ts";
+import { add, empty, total, type Day } from "./store.ts";
 
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" }).format(
@@ -110,7 +101,7 @@ function App() {
           ? Promise.resolve({ ...sample, date })
           : cloudMode
             ? import("./cloud.ts").then((c) => c.loadDay(date))
-            : read(date),
+            : import("./localStore.ts").then((c) => c.read(date)),
       ),
   );
   useEffect(() => {
@@ -225,7 +216,7 @@ function App() {
         change(saved);
       } else if (cloudMode)
         saved = await (await import("./cloud.ts")).writeDay(day, change);
-      else saved = await update(date, change);
+      else saved = await (await import("./localStore.ts")).update(date, change);
       cache.saved(saved);
       cache.warm(date, today());
       setDay(saved);
@@ -248,6 +239,7 @@ function App() {
       setBusy(false);
     }
   }
+  const groups = useMemo(() => (day ? groupMeals(day.meals) : []), [day]);
   if (!day)
     return (
       <main role="status">
@@ -262,7 +254,7 @@ function App() {
   const d = day,
     eaten = total(d, "kcal"),
     left = d.goal ? d.goal - Math.round(eaten) : eaten;
-  const groups = groupMeals(d.meals);
+
   const breakdown = (m: { p: number; c: number; f: number }) => (
     <small className="breakdown">
       {(["p", "c", "f"] as const).map((k, i) => (
@@ -640,7 +632,11 @@ function App() {
                   onClick={async () => {
                     try {
                       const a = document.createElement("a");
-                      a.href = URL.createObjectURL(new Blob([await backup()]));
+                      a.href = URL.createObjectURL(
+                        new Blob([
+                          await (await import("./localStore.ts")).backup(),
+                        ]),
+                      );
                       a.download = "fitcal.json";
                       a.click();
                       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -661,7 +657,9 @@ function App() {
                       if (!file) return;
                       try {
                         if (file.size > 2000000) throw Error("size");
-                        await restore(await file.text());
+                        await (
+                          await import("./localStore.ts")
+                        ).restore(await file.text());
                         location.reload();
                       } catch (e) {
                         report(e);
@@ -801,10 +799,13 @@ function Gate() {
     document.documentElement.dir = en ? "ltr" : "rtl";
     document.documentElement.lang = en ? "en" : "he";
     let live = true;
+    let cleanup: (() => void) | undefined;
+    let signedOut = false;
     import("./cloud.ts")
       .then(async ({ client, owner }) => {
+        if (!live) return;
         let account: string | undefined;
-        client.auth.onAuthStateChange((event, session) => {
+        const listener = client.auth.onAuthStateChange((event, session) => {
           if (
             event === "SIGNED_IN" &&
             account &&
@@ -818,11 +819,14 @@ function Gate() {
           if (event === "SIGNED_IN")
             sessionStorage.removeItem("fitcal.deleted");
           if (event === "SIGNED_OUT") {
+            signedOut = true;
             sessionStorage.removeItem("mealConsent");
             set("login");
           }
         });
+        cleanup = () => listener?.data.subscription.unsubscribe();
         const { data, error } = await client.auth.getSession();
+        if (!live || signedOut) return;
         if (error) throw error;
         account = data.session?.user?.id;
         const next = data.session
@@ -830,10 +834,13 @@ function Gate() {
             ? "ready"
             : "denied"
           : "login";
-        if (live) set(next);
+        if (live && !signedOut) set(next);
       })
-      .catch(() => set("error"));
+      .catch(() => {
+        if (live && !signedOut) set("error");
+      });
     return () => {
+      cleanup?.();
       live = false;
     };
   }, []);

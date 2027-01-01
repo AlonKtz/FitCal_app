@@ -71,6 +71,14 @@ export function MealChat({
     lock = useRef(false);
   const upload = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      generation.current++;
+      controller.current?.abort();
+    },
+    [],
+  );
   const [slots, setSlots] = useState<Slot[]>([]),
     [editing, edit] = useState(-1),
     [limit, setLimit] = useState(6),
@@ -107,6 +115,9 @@ export function MealChat({
   useEffect(() => {
     if (!active) {
       generation.current++;
+      controller.current?.abort();
+      lock.current = false;
+      wait(false);
       setSlots([]);
       edit(-1);
       setLimit(6);
@@ -127,6 +138,8 @@ export function MealChat({
     const request = generation.current;
     if (lock.current || pending || (!image && !text.trim())) return;
     lock.current = true;
+    const abort = new AbortController();
+    controller.current = abort;
     wait(true);
     fail("");
     setItems([]);
@@ -169,6 +182,15 @@ export function MealChat({
           );
           return;
         }
+        const lookups = weighed
+          .map((w) => foodKey(w.query))
+          .map((k) => (k.length <= 256 ? k : ""));
+        const keys = lookups.filter(Boolean);
+        const preferences = keys.length
+          ? import("./cloud.ts")
+              .then((c) => c.preferences(keys, abort.signal))
+              .catch(() => null)
+          : null;
         let rows: Food[];
         try {
           rows = await loadCatalog();
@@ -185,23 +207,22 @@ export function MealChat({
           return;
         }
         if (request !== generation.current) return;
-        const next: Slot[] = weighed.map((w) => {
-          const key = foodKey(w.query);
+        const next: Slot[] = weighed.map((w, i) => {
           const { options, preferred } = matchFood(rows, w.query);
           const food =
             preferred ?? (options.length === 1 ? options[0] : undefined);
           return {
             ...w,
             options,
-            lookup: key.length <= 256 ? key : "",
+            lookup: lookups[i],
             usual: false,
             item: food ? portion(food, w.weight) : undefined,
           };
         });
-        const keys = next.map((s) => s.lookup).filter(Boolean);
-        if (keys.length) {
+        if (preferences) {
           try {
-            const saved = await (await import("./cloud.ts")).preferences(keys);
+            const saved = await preferences;
+            if (!saved) throw Error("preferences");
             for (const s of next) {
               const custom = decodeLabel(saved.get(s.lookup));
               if (custom) {
@@ -274,7 +295,7 @@ export function MealChat({
               image: "",
               id: token.current,
             },
-            signal: AbortSignal.timeout(27000),
+            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(27000)]),
           });
           if (request !== generation.current) return;
           if (error) throw error;
@@ -305,7 +326,7 @@ export function MealChat({
       const id = crypto.randomUUID();
       const { data, error } = await client.functions.invoke("meal", {
         body: { text: prompt, image, id },
-        signal: AbortSignal.timeout(27000),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(27000)]),
       });
       if (request !== generation.current) return;
       if (error) throw error;
@@ -322,8 +343,8 @@ export function MealChat({
           : data.items,
       );
     } catch (e: any) {
-      record(e.context?.status === 429 ? "quota" : "ai");
       if (request !== generation.current) return;
+      record(e.context?.status === 429 ? "quota" : "ai");
       fail(
         e.context?.status === 429
           ? t("הגעת למכסה. אפשר להזין ידנית", "Limit reached. Use manual entry")
@@ -333,8 +354,11 @@ export function MealChat({
             ),
       );
     } finally {
-      wait(false);
-      lock.current = false;
+      if (request === generation.current) {
+        controller.current = null;
+        wait(false);
+        lock.current = false;
+      }
     }
   }
 

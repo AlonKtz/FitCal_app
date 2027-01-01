@@ -1,5 +1,5 @@
 import { Budget } from "./Calculators.tsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   splits,
   grams,
@@ -216,7 +216,7 @@ export function IsraeliFoods({
     [limit, setLimit] = useState(6),
     [error, fail] = useState(false);
   useEffect(() => {
-    if (q.trim().length < 2) return;
+    if (rows || q.trim().length < 2) return;
     loadCatalog()
       .then((data) => {
         setRows(data);
@@ -225,7 +225,7 @@ export function IsraeliFoods({
       .catch(() => {
         fail(true);
       });
-  }, [q]);
+  }, [q, rows]);
   useEffect(() => {
     setFavorite(undefined);
     if (!cloud || chosen || !rows || q.trim().length < 2) return;
@@ -243,8 +243,11 @@ export function IsraeliFoods({
       clearTimeout(timer);
     };
   }, [cloud, chosen, q, rows]);
-  const results =
-    rows && q.trim().length >= 2 && !chosen ? search(rows, q) : [];
+  const matches = useMemo(
+    () => (rows && q.trim().length >= 2 && !chosen ? search(rows, q) : []),
+    [q, rows, chosen],
+  );
+  const results = favorite ? matches.slice() : matches;
   const index = results.findIndex((row) => row[0] === favorite);
   if (index > 0) results.unshift(...results.splice(index, 1));
   return (
