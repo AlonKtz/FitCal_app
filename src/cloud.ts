@@ -129,3 +129,42 @@ export async function writeDay(current: Day, change: (d: Day) => void) {
   versions.set(data, result.data!.revision);
   return data;
 }
+
+export type Profile = {
+  age: number;
+  height: number;
+  sex: number;
+  level: number;
+};
+export async function readProfile(today: string) {
+  const [p, w] = await Promise.all([
+    client
+      .from("fitcal_profiles")
+      .select("age,height,sex,level")
+      .maybeSingle()
+      .throwOnError(),
+    client
+      .from("fitcal_days")
+      .select("day,kg:data->weight")
+      .lte("day", today)
+      .not("data->>weight", "is", null)
+      .order("day", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .throwOnError(),
+  ]);
+  return {
+    profile: p.data as Profile | null,
+    weight: w.data as { day: string; kg: number } | null,
+  };
+}
+export async function saveProfile(profile: Profile) {
+  const { data } = await client.rpc("fitcal_member").throwOnError();
+  if (!data) throw Error();
+  await client
+    .from("fitcal_profiles")
+    .upsert({ ...profile, user_id: data })
+    .select("user_id")
+    .single()
+    .throwOnError();
+}

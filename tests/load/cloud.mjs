@@ -166,6 +166,21 @@ export async function cloudRun(actors, port, password) {
         await expect(page.locator("button.activity")).toContainText(
           (9100 + i).toLocaleString("en-US"),
         );
+        await page.locator(".pill").click();
+        await page.getByText("איך לחשב את היעד שלי?").click();
+        await page.getByLabel("מין לחישוב").selectOption("0");
+        await page.getByLabel("גיל", { exact: true }).fill(String(30 + i));
+        await page.getByLabel("גובה בס״מ").fill("180");
+        await page.getByLabel("רמת פעילות בשגרה").selectOption("0");
+        await page.getByText("שמירת פרופיל בענן").click();
+        await page.getByText("הפרופיל שמור בענן").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator(".pill").click();
+        await page.getByText("איך לחשב את היעד שלי?").click();
+        await expect(page.getByLabel("גיל", { exact: true })).toHaveValue(
+          String(30 + i),
+        );
+        await page.keyboard.press("Escape");
         await page.getByLabel("יום קודם").click();
         await expect(page.locator("button.activity")).toBeVisible();
         await page.getByLabel("יום הבא").click();

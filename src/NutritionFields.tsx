@@ -12,12 +12,16 @@ import type { Day } from "./store.ts";
 type T = (he: string, en: string) => string;
 export function Goals({
   day,
+  cloud,
+  today,
   t,
   ai,
   names,
   modes,
 }: {
   day: Day;
+  cloud: boolean;
+  today: string;
   t: T;
   ai: boolean;
   names: string[];
@@ -105,10 +109,15 @@ export function Goals({
       </label>
       <Budget
         weight={day.weight}
-        key={mode}
+        cloud={cloud}
+        today={today}
         mode={mode}
         t={t}
-        apply={setGoal}
+        apply={(value, index) => {
+          setGoal(value);
+          if (index !== undefined) setSplit(index);
+          notify("");
+        }}
       />
       <label>
         {t("חלוקת קלוריות", "Calorie split")}

@@ -5,7 +5,12 @@ const [url, key] = readFileSync("src/cloud.ts", "utf8").match(
   /https:\/\/[a-z]+\.supabase\.co|sb_publishable_[\w-]+/g,
 );
 const client = createClient(url, key);
-for (const name of ["fitcal_owner", "fitcal_days", "fitcal_food_preferences"]) {
+for (const name of [
+  "fitcal_profiles",
+  "fitcal_owner",
+  "fitcal_days",
+  "fitcal_food_preferences",
+]) {
   const { error, status } = await client
     .from(name)
     .select("*", { head: true })

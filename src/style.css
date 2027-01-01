@@ -913,3 +913,30 @@ nav button:hover,
 .goal .platform button {
   font-size: 0.9rem;
 }
+
+.profile-inputs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.profile-offer {
+  display: grid;
+  gap: 10px;
+  background: linear-gradient(125deg, #cbff3912, #ffffff04);
+  border: 1px solid #cbff3938;
+  padding: 14px;
+  border-radius: 18px;
+}
+.profile-offer strong {
+  color: #cbff39;
+}
+.profile-offer div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.88rem;
+}

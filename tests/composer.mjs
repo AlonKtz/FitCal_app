@@ -13,6 +13,8 @@ try {
       body: `
 export const owner=async()=>true
 export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
+export const readProfile=async()=>({profile:JSON.parse(sessionStorage.p||"null"),weight:{kg:80,day:"2026-01-01"}})
+export const saveProfile=async p=>{sessionStorage.p=JSON.stringify(p)}
 export const history=async()=>[]
 export const loadDay=async date=>{
  if(sessionStorage.slow)await new Promise(r=>setTimeout(r,2000));
@@ -94,9 +96,21 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await page.getByLabel("מין לחישוב").selectOption("0");
   await page.getByLabel("גיל", { exact: true }).fill("30");
   await page.getByLabel("גובה בס״מ").fill("180");
-  await page.getByLabel("משקל בק״ג").fill("80");
+  await expect(page.getByLabel("משקל בק״ג")).toHaveValue("80");
   await page.getByLabel("רמת פעילות בשגרה").selectOption("0");
   await expect(page.locator(".estimate")).toContainText("2726");
+  await page.getByText("שמירת פרופיל בענן").click();
+  await page.getByText("הפרופיל שמור בענן").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".pill").click();
+  await page.selectOption("select[name=mode]", "0");
+  await expect(page.locator(".profile-offer")).toContainText("2453");
+  await page.getByText("החלת קלוריות ומאקרו").click();
+  await expect(page.locator("input[name=p]")).toHaveValue("184");
+  await page.keyboard.press("Escape");
+  await page.locator(".pill").click();
+  await page.selectOption("select[name=mode]", "0");
+  await page.getByText("איך לחשב את היעד שלי?").click();
   await page.getByText("המספר ידוע לי").click();
   await page.getByLabel("קלוריות תחזוקה יומיות ידועות").fill("2400");
   await page.getByLabel("גירעון באחוזים").fill("10");

@@ -599,6 +599,9 @@ function App() {
             </button>
             {cloudMode ? (
               <>
+                <button type="button" onClick={() => open("goal")}>
+                  {t("פרופיל אישי ומטרות", "Personal profile and goals")}
+                </button>
                 <Health en={en} />
                 <ArchivePanel t={t} busy={busy} setBusy={setBusy} />
                 <Privacy t={t} />
@@ -747,7 +750,15 @@ function App() {
               </>
             )}
             {panel === "goal" ? (
-              <Goals day={d} t={t} ai={ai} names={macros} modes={modes} />
+              <Goals
+                cloud={cloudMode && !demo}
+                today={today()}
+                day={d}
+                t={t}
+                ai={ai}
+                names={macros}
+                modes={modes}
+              />
             ) : panel === "activity" ? (
               <>
                 {field("steps", t("סך צעדים", "Total steps"), d.steps)}
@@ -883,8 +894,8 @@ function Privacy({ t }: { t: (a: string, b: string) => string }) {
       <summary>{t("איך הנתונים נשמרים", "How your data is used")}</summary>
       <p>
         {t(
-          "Google משמשת להתחברות. היומן, היעדים, הפעילות והעדפות המזון נשמרים ב־Supabase לפי החשבון שלך. השפה נשמרת בדפדפן.",
-          "Google handles sign-in. Supabase stores your journal, goals, activity and food preferences for your account. Language is saved in your browser.",
+          "Google משמשת להתחברות. הפרופיל האישי, היומן, היעדים, הפעילות והעדפות המזון נשמרים ב־Supabase לפי החשבון שלך. השפה נשמרת בדפדפן.",
+          "Google handles sign-in. Supabase stores your personal profile, journal, goals, activity and food preferences for your account. Language is saved in your browser.",
         )}
       </p>
       <p>
