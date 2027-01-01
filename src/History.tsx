@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { add, total, type Day } from "./store.ts";
+import { Progress } from "./Progress.tsx";
 type Props = {
+  today: string;
+  modeName: string;
   day: Day;
   t: (a: string, b: string) => string;
   busy: boolean;
@@ -9,7 +12,16 @@ type Props = {
   cloud: boolean;
   save: (fn: (d: Day) => void, close: boolean) => Promise<boolean>;
 };
-export function History({ day, t, busy, en, cloud, save }: Props) {
+export function History({
+  today,
+  modeName,
+  day,
+  t,
+  busy,
+  en,
+  cloud,
+  save,
+}: Props) {
   const [older, load] = useState<Day[]>(),
     [failed, fail] = useState(false),
     [retry, again] = useState(0);
@@ -48,10 +60,6 @@ export function History({ day, t, busy, en, cloud, save }: Props) {
     seen.add(key);
     return true;
   });
-  const low = Math.min(...weights.map((d) => d.weight!)),
-    high = Math.max(...weights.map((d) => d.weight!));
-  const start = Date.parse(weights[0]?.date),
-    end = Date.parse(day.date);
   const logged = days.filter((d) => d.meals.length);
   return (
     <>
@@ -107,24 +115,15 @@ export function History({ day, t, busy, en, cloud, save }: Props) {
               ({logged.length})
             </p>
           )}
-          {weights.length > 1 && (
-            <svg className="trend" viewBox="0 0 320 100" aria-hidden="true">
-              <polyline
-                points={weights
-                  .map((d) =>
-                    [
-                      8 + (304 * (Date.parse(d.date) - start)) / (end - start),
-                      85 - (70 * (d.weight! - low)) / Math.max(1, high - low),
-                    ].join(","),
-                  )
-                  .join(" ")}
-                fill="none"
-                stroke="var(--green)"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-            </svg>
-          )}
+          <Progress
+            days={days}
+            current={today === day.date}
+            modeName={modeName}
+            t={t}
+            cloud={cloud}
+            busy={busy}
+            save={save}
+          />
           {!!weights.length && (
             <details>
               <summary>

@@ -543,6 +543,8 @@ function App() {
           </nav>
         ) : panel === "history" ? (
           <History
+            today={today()}
+            modeName={modes[d.mode]}
             t={t}
             day={d}
             en={en}

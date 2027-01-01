@@ -15,7 +15,7 @@ export const owner=async()=>true
 export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:true}})},functions:{invoke:async(_,req)=>(sessionStorage.lastPrompt=req.body.text,{data:{reply:'אומדן',items:[{name:'אורז',grams:125,kcal:160,p:20,c:0,f:0}]}})}}
 export const readProfile=async()=>({profile:JSON.parse(sessionStorage.p||"null"),weight:{kg:80,day:"2026-01-01"}})
 export const saveProfile=async p=>{sessionStorage.p=JSON.stringify(p)}
-export const history=async()=>[]
+export const history=async date=>Array.from({length:27},(_,i)=>({date:new Date(Date.parse(date)-(i+1)*86400000).toISOString().slice(0,10),mode:1,goal:2000,weight:82.35-.3*Math.floor((i+1)/7),meals:[{id:"test",name:"test",kcal:2000,grams:100,p:1,c:1,f:1}]}))
 export const loadDay=async date=>{
  if(sessionStorage.slow)await new Promise(r=>setTimeout(r,2000));
  sessionStorage.loaded=(sessionStorage.loaded||"")+date+",";
@@ -203,10 +203,27 @@ export const preferredFood=async key=>localStorage.getItem('mock:'+key)
   await expect(page.locator("article").first()).toContainText("ארוחת בדיקה");
   await page.keyboard.press("Escape");
   await page.locator(".hamburger").click();
+  await page.evaluate(
+    () =>
+      (sessionStorage.p = JSON.stringify({
+        age: 50,
+        height: 165,
+        level: 0,
+        sex: 1,
+      })),
+  );
   await page.getByText("מעקב וארוחות קודמות", { exact: true }).click();
+  await expect(page.locator(".weight-tabs button")).toHaveCount(4);
+  await page.locator(".weight-tabs button").first().click();
+  await expect(page.locator(".weight-chart p").first()).toContainText("81.45");
   await page.fill("input[name=weight]", "82.35");
   await page.getByText("שמירת משקל", { exact: true }).click();
   await expect(page.getByText("המשקל נשמר", { exact: true })).toBeVisible();
+  await expect(page.locator(".weight-chart .profile-offer")).toContainText(
+    "1920",
+  );
+  await page.getByText("אישור עדכון קלוריות ומאקרו להיום").click();
+  await expect(page.getByText("היעד והמאקרו עודכנו להיום")).toBeVisible();
   await page
     .locator(".history summary")
     .filter({ hasText: "ארוחת בדיקה" })
