@@ -16,6 +16,7 @@ export const client={auth:{onAuthStateChange(){},getSession:async()=>({data:{ses
 export const readProfile=async()=>({profile:JSON.parse(sessionStorage.p||"null"),weight:{kg:80,day:"2026-01-01"}})
 export const saveProfile=async p=>{sessionStorage.p=JSON.stringify(p)}
 export const history=async date=>Array.from({length:27},(_,i)=>({date:new Date(Date.parse(date)-(i+1)*86400000).toISOString().slice(0,10),mode:1,goal:2000,weight:82.35-.3*Math.floor((i+1)/7),meals:[{id:"test",name:"test",kcal:2000,grams:100,p:1,c:1,f:1}]}))
+export const previousWeights=async date=>(await history(date)).slice(0,13)
 export const loadDay=async date=>{
  if(sessionStorage.slow)await new Promise(r=>setTimeout(r,2000));
  sessionStorage.loaded=(sessionStorage.loaded||"")+date+",";

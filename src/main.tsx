@@ -2,6 +2,7 @@ import { DayWindow, offsetDay } from "./dayWindow.ts";
 import { record } from "./monitor.ts";
 import { Health } from "./Health.tsx";
 import { ActivityFields } from "./Calculators.tsx";
+import { WeightCard } from "./WeightCard.tsx";
 import { History } from "./History.tsx";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { DeleteAccount } from "./DeleteAccount.tsx";
@@ -57,6 +58,7 @@ const sample = {
   ...empty(today()),
   goal: 2800,
   mode: 2,
+  weight: 78.5,
   steps: 8500,
   active: 320,
   targets: [190, 300, 95],
@@ -475,6 +477,14 @@ function App() {
           </span>
         </div>
       </button>
+      <WeightCard
+        key={d.date}
+        day={d}
+        t={t}
+        cloud={cloudMode}
+        demo={demo}
+        open={() => open("history")}
+      />
       <section className="recent">
         {!d.meals.length ? (
           <div>
@@ -543,6 +553,7 @@ function App() {
           </nav>
         ) : panel === "history" ? (
           <History
+            demo={demo}
             today={today()}
             modeName={modes[d.mode]}
             t={t}

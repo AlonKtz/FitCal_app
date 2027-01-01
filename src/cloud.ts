@@ -168,3 +168,18 @@ export async function saveProfile(profile: Profile) {
     .single()
     .throwOnError();
 }
+
+export async function previousWeights(date: string) {
+  const { data } = await client
+    .from("fitcal_days")
+    .select("date:day,weight:data->weight")
+    .lt("day", date)
+    .not("data->>weight", "is", null)
+    .order("day", { ascending: false })
+    .limit(13)
+    .throwOnError();
+  return data.filter((r) => Number.isFinite(r.weight) && r.date < date) as {
+    date: string;
+    weight: number;
+  }[];
+}

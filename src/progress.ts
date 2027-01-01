@@ -4,7 +4,9 @@ import { offsetDay } from "./dayWindow.ts";
 import { maintenance } from "./calculations.ts";
 import { grams } from "./nutrition.ts";
 
-export function weeksOf(days: Day[]) {
+export function weeksOf<T extends Pick<Day, "date" | "weight"> = Day>(
+  days: T[],
+) {
   const end = days[0].date;
   return [3, 2, 1, 0].map((i) => {
     const from = offsetDay(end, -7 * i - 6),
@@ -26,7 +28,7 @@ const bands = [
   [-0.2, 0.2],
 ];
 export function feedback(
-  weeks: ReturnType<typeof weeksOf>,
+  weeks: ReturnType<typeof weeksOf<Day>>,
   day: Day,
   p?: Profile | null,
 ) {

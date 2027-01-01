@@ -158,6 +158,9 @@ export async function cloudRun(actors, port, password) {
           { key, id: actor.id, jwt: token(actor) },
         );
         await page.goto(local + "/FitCal_app/?cloud");
+        await expect(page.locator(".weight-card")).toContainText(
+          String(75 + i) + " kg",
+        );
         await page.locator(".activity").first().click();
         await page.fill("input[name=steps]", String(9100 + i));
         await page.locator("dialog button.primary").click();

@@ -722,7 +722,7 @@ nav button:hover,
     align-items: center;
     grid-template-columns: 1fr 1fr;
     gap: 16px 5vw;
-    grid-template-areas: "head head" "date date" "dial macros" "dial activity" "pair recent" "foot foot";
+    grid-template-areas: "head head" "date date" "dial macros" "dial activity" "pair recent" "weight weight" "foot foot";
   }
   .dashboard > header {
     grid-area: head;
@@ -963,4 +963,44 @@ nav button:hover,
 }
 .weight-chart p {
   margin-block: 8px;
+}
+
+.weight-card {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 54px;
+  background: linear-gradient(115deg, #cbff3909, #ffffff05);
+  border: 1px solid #ffffff15;
+  border-radius: 17px;
+  padding: 6px 10px;
+  gap: 4px;
+  color: #c3c5c3;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.weight-card svg {
+  color: var(--green);
+  flex: none;
+}
+.weight-card span {
+  flex: 1;
+}
+.weight-card span + span {
+  border-inline-start: var(--line);
+}
+.weight-card bdi {
+  display: block;
+  margin-top: 3px;
+  font-weight: 700;
+  color: white;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 760px) {
+  .weight-card {
+    grid-area: weight;
+    max-width: 540px;
+    justify-self: center;
+    margin: 0;
+  }
 }

@@ -2,7 +2,10 @@ import { useState, useEffect } from "react";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
 import { add, total, type Day } from "./store.ts";
 import { Progress } from "./Progress.tsx";
+import { demoWeights } from "./WeightCard.tsx";
+import { days as localDays } from "./store.ts";
 type Props = {
+  demo: boolean;
   today: string;
   modeName: string;
   day: Day;
@@ -13,6 +16,7 @@ type Props = {
   save: (fn: (d: Day) => void, close: boolean) => Promise<boolean>;
 };
 export function History({
+  demo,
   today,
   modeName,
   day,
@@ -30,12 +34,23 @@ export function History({
   useEffect(() => {
     let live = true;
     fail(false);
-    if (!cloud) {
-      load([]);
-      return;
-    }
-    import("./cloud.ts")
-      .then((c) => c.history(day.date))
+    const request = demo
+      ? Promise.resolve(demoWeights(day.date))
+      : cloud
+        ? import("./cloud.ts").then((c) => c.history(day.date))
+        : localDays
+            .where("date")
+            .below(day.date)
+            .reverse()
+            .limit(29)
+            .toArray()
+            .then((rows) =>
+              rows.filter(
+                (r) =>
+                  Date.parse(day.date) - Date.parse(r.date) < 30 * 86400000,
+              ),
+            );
+    request
       .then((rows) => {
         if (live) load(rows);
       })
@@ -45,7 +60,7 @@ export function History({
     return () => {
       live = false;
     };
-  }, [cloud, day.date, retry]);
+  }, [cloud, demo, day.date, retry]);
   const days = [day, ...(older || [])];
   const weights = days.filter((d) => d.weight !== undefined).reverse();
   const recent = days.flatMap((d) =>
@@ -63,6 +78,17 @@ export function History({
   const logged = days.filter((d) => d.meals.length);
   return (
     <>
+      {older && (
+        <Progress
+          days={days}
+          current={today === day.date}
+          modeName={modeName}
+          t={t}
+          cloud={cloud}
+          busy={busy}
+          save={save}
+        />
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -115,15 +141,7 @@ export function History({
               ({logged.length})
             </p>
           )}
-          <Progress
-            days={days}
-            current={today === day.date}
-            modeName={modeName}
-            t={t}
-            cloud={cloud}
-            busy={busy}
-            save={save}
-          />
+
           {!!weights.length && (
             <details>
               <summary>

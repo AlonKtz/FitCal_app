@@ -33,11 +33,20 @@ try {
       { timeout: 3800 },
     )
     .not.toEqual(before);
+  await expect(page.locator(".weight-card")).toContainText("78.5 kg");
+  await expect(page.locator(".weight-card")).toContainText("78.34 kg");
+  await expect(page.locator(".weight-card")).toContainText("+0.32 kg");
   await page.screenshot({ path: "preview.png" });
+  await page.locator(".weight-card").click();
+  await expect(page.locator(".weight-chart")).toBeInViewport();
+  await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(filled).toHaveCSS("animation-name", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(url);
+  await expect(page.locator(".weight-card")).toContainText(
+    "הוספת שקילה ראשונה",
+  );
   await page.click(".entry");
   for (const [key, value] of Object.entries({
     name: "rice",
