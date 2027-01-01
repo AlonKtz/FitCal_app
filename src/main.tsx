@@ -1,6 +1,7 @@
 import { ActivityFields } from "./Calculators.tsx";
 import { History } from "./History.tsx";
 import { groupMeals, mealTitle, precision } from "./meals.ts";
+import { DeleteAccount } from "./DeleteAccount.tsx";
 import { ArchivePanel } from "./ArchivePanel.tsx";
 import { LabelFields } from "./LabelFields.tsx";
 import { barcode, encodeLabel } from "./labels.ts";
@@ -542,9 +543,10 @@ function App() {
             </button>
             {cloudMode ? (
               <>
-                <ArchivePanel t={t} />
+                <ArchivePanel t={t} busy={busy} setBusy={setBusy} />
                 <Privacy t={t} />
-                <Logout />
+                <Logout disabled={busy} />
+                <DeleteAccount t={t} busy={busy} wait={setBusy} />
               </>
             ) : (
               <>
@@ -732,6 +734,8 @@ function Gate() {
             location.reload();
             return;
           }
+          if (event === "SIGNED_IN")
+            sessionStorage.removeItem("fitcal.deleted");
           if (event === "SIGNED_OUT") {
             sessionStorage.removeItem("mealConsent");
             set("login");
@@ -758,6 +762,12 @@ function Gate() {
       <h1>
         Fit<span>Cal</span>
       </h1>
+      {state === "login" &&
+        sessionStorage.getItem("fitcal.deleted") === "yes" && (
+          <p role="status">
+            {t("חשבון FitCal נמחק", "FitCal account deleted")}
+          </p>
+        )}
       {state === "loading" ? (
         <p role="status">{t("בודק גישה…", "Checking access…")}</p>
       ) : (
@@ -835,9 +845,10 @@ function Privacy({ t }: { t: (a: string, b: string) => string }) {
     </details>
   );
 }
-function Logout() {
+function Logout({ disabled = false }: { disabled?: boolean }) {
   return (
     <button
+      disabled={disabled}
       onClick={async () => {
         const { client } = await import("./cloud.ts");
         const { error } = await client.auth.signOut({ scope: "local" });

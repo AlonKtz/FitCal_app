@@ -1,10 +1,19 @@
 import { useState, useRef } from "react";
-export function ArchivePanel({ t }: { t: (a: string, b: string) => string }) {
+export function ArchivePanel({
+  t,
+  busy,
+  setBusy,
+}: {
+  busy: boolean;
+  setBusy: (b: boolean) => void;
+  t: (a: string, b: string) => string;
+}) {
   const [status, setStatus] = useState(""),
     [loading, wait] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   async function run(upload?: File) {
-    if (loading) return;
+    if (loading || busy) return;
+    setBusy(true);
     wait(true);
     setStatus(t("מעבד…", "Working…"));
     try {
@@ -60,6 +69,7 @@ export function ArchivePanel({ t }: { t: (a: string, b: string) => string }) {
         ),
       );
     } finally {
+      setBusy(false);
       wait(false);
     }
   }
@@ -72,10 +82,10 @@ export function ArchivePanel({ t }: { t: (a: string, b: string) => string }) {
           "Unencrypted file containing journal and preferences. Keep it private. Same account only, up to 10 MB.",
         )}
       </p>
-      <button disabled={loading} onClick={() => run()}>
+      <button disabled={busy || loading} onClick={() => run()}>
         {t("הורדת גיבוי", "Download backup")}
       </button>
-      <button disabled={loading} onClick={() => file.current?.click()}>
+      <button disabled={busy || loading} onClick={() => file.current?.click()}>
         {t("שחזור מקובץ", "Restore file")}
       </button>
       <input

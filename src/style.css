@@ -825,3 +825,15 @@ nav button:hover,
   padding-block: 10px;
   cursor: pointer;
 }
+.danger summary,
+.danger button {
+  color: #ff9a9a;
+}
+.danger button {
+  border: 1px solid currentColor;
+  border-radius: 18px;
+  width: 100%;
+}
+.danger p {
+  overflow-wrap: anywhere;
+}
